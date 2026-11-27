@@ -5,6 +5,8 @@ local cached,live,request=nil,nil,nil
 local dirty,quiet,age=true,0,0
 local connectedAge=0
 local picks={}
+local pending=nil
+local kept,keptTurn={},nil
 local chatMode=false
 local chatList=0
 local transcript={}
@@ -23,6 +25,7 @@ local function queueChange(key,value)
 end
 local function clamp(v,lo,hi) return math.max(lo,math.min(hi,math.floor(v+.5))) end
 local function fitCard(item,w)
+  item.Apply:SetSizeX(w-108)
   item.Root:SetSizeX(w-30)
   item.Select:SetSizeX(w-30)
   item.Title:SetWrapWidth(w-152)
@@ -211,8 +214,16 @@ local function capture()
     Controls.Status:SetText("Waiting for game data. Reconnecting…")
     error(state)
   end
+  if state then
+    if state.turn~=keptTurn then kept={}; keptTurn=state.turn end
+    for i=#state.choices,1,-1 do
+      local c=state.choices[i]
+      if c.order and c.order.keep and kept[c.id] then table.remove(state.choices,i) end
+    end
+  end
   local data=state and AdvisorJSON(state) or ""
   if data~=cached then
+    pending=nil
     rev=rev+1
     cached=data
     live=state
@@ -271,6 +282,99 @@ local function matching(t,r)
   capture()
   return live~=nil and rev==r
 end
+-- Only the clicked card calls this dispatcher. All arguments come from a fresh UI snapshot.
+local function actionLabel(c)
+  local o=c.order or {}
+  if o.keep then return "Keep "..o.name end
+  if c.category=="production" then return "Build "..o.name end
+  if c.category=="placement" then return "Place "..o.name end
+  if c.category=="Technologies" then return "Research "..o.name end
+  if c.category=="Civics" then return "Pursue "..o.name end
+  if c.category=="move" then return "Move "..c.unitLabel end
+  if c.category=="diplomacy" then return Locale.Lookup(GameInfo.DiplomaticActions[o.action].Name) end
+  return ({settlement="Found city",improvement="Build improvement",turn="End turn"})[c.category]
+end
+
+local function submit(c)
+  local player=Game.GetLocalPlayer()
+  local o=c.order or {}
+  if o.keep then
+    kept[c.id]=true
+    return true
+  end
+  if c.unitID then
+    local unit=Players[player]:GetUnits():FindID(c.unitID)
+    if not unit or unit:GetX()~=c.startX or unit:GetY()~=c.startY then return false end
+    if c.category=="settlement" then
+      UnitManager.RequestOperation(unit,UnitOperationTypes.FOUND_CITY)
+    else
+      local params={[UnitOperationTypes.PARAM_X]=c.x,[UnitOperationTypes.PARAM_Y]=c.y}
+      local operation=UnitOperationTypes.MOVE_TO
+      if c.category=="improvement" then
+        operation=UnitOperationTypes.BUILD_IMPROVEMENT
+        params[UnitOperationTypes.PARAM_IMPROVEMENT_TYPE]=o.improvement
+      elseif c.category~="move" then return false end
+      if not UnitManager.CanStartOperation(unit,operation,nil,params) then return false end
+      UnitManager.RequestOperation(unit,operation,params)
+    end
+  elseif c.category=="production" or c.category=="placement" then
+    local city=CityManager.GetCity(player,o.city)
+    if not city then return false end
+    local types=CityOperationTypes
+    local keys={Units=types.PARAM_UNIT_TYPE,Buildings=types.PARAM_BUILDING_TYPE,
+      Districts=types.PARAM_DISTRICT_TYPE,Projects=types.PARAM_PROJECT_TYPE}
+    local params={[keys[o.group]]=o.hash,[types.PARAM_INSERT_MODE]=types.VALUE_REPLACE_AT,
+      [types.PARAM_QUEUE_DESTINATION_LOCATION]=0}
+    if c.category=="placement" then
+      params[types.PARAM_X]=c.x
+      params[types.PARAM_Y]=c.y
+      if not CityManager.CanStartOperation(city,types.BUILD,params,true) then return false end
+    end
+    CityManager.RequestOperation(city,types.BUILD,params)
+  elseif c.category=="Technologies" or c.category=="Civics" then
+    local tech=c.category=="Technologies"
+    local types=PlayerOperations
+    local params={[tech and types.PARAM_TECH_TYPE or types.PARAM_CIVIC_TYPE]=o.hash,
+      [types.PARAM_INSERT_MODE]=types.VALUE_EXCLUSIVE}
+    UI.RequestPlayerOperation(player,tech and types.RESEARCH or types.PROGRESS_CIVIC,params)
+  elseif c.category=="diplomacy" then
+    local sessions={DIPLOACTION_DECLARE_FRIENDSHIP="DECLARE_FRIEND",
+      DIPLOACTION_RESIDENT_EMBASSY="RESIDENT_EMBASSY",DIPLOACTION_DIPLOMATIC_DELEGATION="DIPLOMATIC_DELEGATION"}
+    if not sessions[o.action] then return false end
+    DiplomacyManager.RequestSession(player,o.other,sessions[o.action])
+  elseif c.category=="turn" then
+    if not UI.CanEndTurn() or UI.HasSentTurnComplete() or UI.IsProcessingMessages() then return false end
+    UI.RequestAction(ActionTypes.ACTION_ENDTURN)
+  else return false end
+  return true
+end
+
+local function lockActions(locked)
+  for _,item in ipairs(picks) do item.Apply:SetDisabled(locked) end
+end
+local function clickAction(t,r,list,key)
+  if t~=token or shown~=list or pending then return end
+  capture()
+  if not live or rev~=r or shown~=list then return end
+  for _,candidate in ipairs(live.choices) do
+    if candidate.id==key then
+      pending={revision=r,elapsed=0}
+      lockActions(true)
+      local ok,sent=pcall(submit,candidate)
+      if ok and sent then
+        Controls.Status:SetText(candidate.order and candidate.order.keep and "Kept current choice" or "Sent to Civ VI…")
+      else
+        pending=nil
+        lockActions(false)
+        Controls.Status:SetText("Civ could not start that action. Checking again…")
+        if not ok then print("Turn Advisor action: "..tostring(sent)) end
+      end
+      changed()
+      return
+    end
+  end
+end
+
 ExposedMembers.TurnAdvisor={
   Status=status,
   Settings=function(t,id,fields,window,err)
@@ -319,11 +423,13 @@ ExposedMembers.TurnAdvisor={
         item.Root:CalculateSize()
         resize()
       end)
-      item.Unit:SetHide(c.unitID==nil)
+      item.Apply:SetText(actionLabel(c))
+      item.Apply:SetToolTipString(c.title)
+      item.Apply:SetDisabled(pending~=nil)
+      item.Apply:RegisterCallback(Mouse.eLClick,function() clickAction(t,r,list,c.id) end)
       item.Location:SetHide(c.unitID==nil)
       if c.unitID then item.Location:SetText(c.unitLabel.." · "..c.origin) end
-      item.Focus:SetText(c.category=="move" and "Show destination" or "Show tile")
-      local function locate(findUnit)
+      local function locate()
         if not matching(t,r) then return end
         clearPins()
         local u=nil
@@ -331,15 +437,13 @@ ExposedMembers.TurnAdvisor={
           u=Players[Game.GetLocalPlayer()]:GetUnits():FindID(c.unitID)
           if not u or u:GetX()~=c.startX or u:GetY()~=c.startY then return end
           UI.SelectUnit(u)
-          if findUnit or c.startX~=c.x or c.startY~=c.y then
+          if c.startX~=c.x or c.startY~=c.y then
             pin(Controls.OriginPin,Controls.OriginText,c.startX,c.startY,"[ICON_Strength] "..c.unitLabel)
           end
         end
-        if not findUnit then
-          pin(Controls.TargetPin,Controls.TargetText,c.x,c.y,"[ICON_Capital] "..(c.targetLabel or "Target tile"))
-        end
-        local x=findUnit and c.startX or c.x
-        local y=findUnit and c.startY or c.y
+        pin(Controls.TargetPin,Controls.TargetText,c.x,c.y,"[ICON_Capital] "..(c.targetLabel or "Target tile"))
+        local x=c.x
+        local y=c.y
         local left=Controls.Panel:GetScreenOffset()
         local width=UIManager:GetScreenSizeVal()
         local right=width-left-bounds.w
@@ -347,12 +451,11 @@ ExposedMembers.TurnAdvisor={
         UI.LookAtPlotScreenPosition(x,y,cameraX,.55)
         Controls.ClearPins:SetHide(false)
         local selected=UI.GetHeadSelectedUnit()
-        focusNotice={kind=findUnit and "unit" or "tile",unit=c.unitID,selected=selected and selected:GetID() or nil,
-          x=findUnit and c.startX or c.x,y=findUnit and c.startY or c.y,originVisible=not Controls.OriginPin:IsHidden(),
+        focusNotice={kind="tile",unit=c.unitID,selected=selected and selected:GetID() or nil,
+          x=c.x,y=c.y,originVisible=not Controls.OriginPin:IsHidden(),
           targetVisible=not Controls.TargetPin:IsHidden(),panelOpen=not Controls.Panel:IsHidden()}
       end
-      if c.unitID then item.Unit:RegisterCallback(Mouse.eLClick,function() locate(true) end) end
-      if c.x then item.Focus:RegisterCallback(Mouse.eLClick,function() locate(false) end) end
+      if c.x then item.Focus:RegisterCallback(Mouse.eLClick,locate) end
       item.Root:CalculateSize()
       fitCard(item,bounds.w)
       table.insert(picks,item)
@@ -391,6 +494,17 @@ end)
 ContextPtr:SetUpdate(function(delta)
   local sw,sh=UIManager:GetScreenSizeVal()
   if sw~=screenWidth or sh~=screenHeight then layout(bounds.x,bounds.y,bounds.w,bounds.h) end
+  if pending then
+    pending.elapsed=pending.elapsed+delta
+    if pending.elapsed>=6 then
+      capture()
+      if pending then
+        pending=nil
+        lockActions(false)
+        Controls.Status:SetText("Position unchanged. Choose a move when ready.")
+      end
+    end
+  end
   age=age+delta
   quiet=quiet+delta
   connectedAge=connectedAge+delta

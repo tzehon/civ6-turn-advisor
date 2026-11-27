@@ -21,7 +21,7 @@ local items={}
 local settingsItems={}
 function ContextPtr:BuildInstanceForControl(kind,obj)
   if kind=="SettingChoice" then obj.Caption=control(); obj.Choice=control(); table.insert(settingsItems,obj);return end
-  for _,k in ipairs({"Root","Select","Symbol","Title","Score","Accent","Why","Cost","Lead","Focus","Body","Unit","Location"}) do obj[k]=control() end
+  for _,k in ipairs({"Root","Select","Symbol","Title","Score","Accent","Why","Cost","Lead","Focus","Body","Apply","Location"}) do obj[k]=control() end
   table.insert(items,obj)
 end
 local focus
@@ -44,7 +44,7 @@ local a=ExposedMembers.TurnAdvisor
 state={turn=1,choices={{id="settle",title="Found Ottawa here",category="settlement",x=3,y=5},{id="scout",title="Move warrior",category="move",unitID=102,unitLabel="Warrior 2",origin="west of Ottawa",startX=4,startY=4,targetLabel="Move here",x=4,y=5}},coverage={}}
 -- The UI mocks have plain non-array tables; keep the test's serialization stable like the live encoder.
 AdvisorJSON=function(v)
-  if v==state then return "snapshot:"..state.turn..":"..state.choices[1].id end
+  if v==state then return "snapshot:"..state.turn..":"..(state.choices[1] and state.choices[1].id or "empty") end
   if v.token then _G.status=v;return "status" end
 end
 ContextPtr.tick(1);a.Status()
@@ -55,8 +55,6 @@ assert(a.Rank(t,r,17,rows,"Settle before moving."))
 assert(Controls.Draft:GetText()=="My draft" and not items[1].Body:IsHidden() and items[2].Body:IsHidden())
 items[1].Focus.click(); assert(focus[1]==3)
 items[2].Select.click();assert(not items[2].Body:IsHidden())
-items[2].Unit.click();assert(selected==second and focus[1]==4 and focus[2]==4 and not Controls.OriginPin:IsHidden())
-assert(not Controls.Panel:IsHidden() and not items[2].Body:IsHidden())
 items[2].Focus.click();assert(focus[2]==5 and selected==second and not Controls.TargetPin:IsHidden() and not Controls.OriginPin:IsHidden())
 assert(not Controls.Panel:IsHidden() and not items[2].Body:IsHidden())
 Controls.ClearPins.click();assert(Controls.TargetPin:IsHidden())
@@ -91,3 +89,57 @@ Controls.BarHandle[Drag.eDown]();mx=1400;my=850;Controls.BarHandle[Drag.eDrop]()
 a.Status();assert(status.change.field=="window" and Controls.Toggle.x==1283 and Controls.Panel:IsHidden())
 Controls.OpenBar.click();assert(not Controls.Panel:IsHidden() and Controls.Panel.x<=1440-Controls.Panel.w)
 print("Inline picker and collapsed bar dragging passed")
+
+-- Drive the real card callback. Every engine mutation is recorded in this fixture.
+local calls={}
+local function record(...) table.insert(calls,{...}) end
+local function constants() return setmetatable({},{__index=function(_,k)return k end}) end
+UnitOperationTypes=constants(); CityOperationTypes=constants(); PlayerOperations=constants(); ActionTypes=constants()
+UnitManager={CanStartOperation=function() return true end,RequestOperation=record}
+CityManager={GetCity=function(player,id) assert(player==0 and id==33);return "Ottawa" end,
+  CanStartOperation=function()return true end,RequestOperation=record}
+UI.RequestPlayerOperation=record;UI.RequestAction=record
+UI.CanEndTurn=function()return true end;UI.HasSentTurnComplete=function()return false end;UI.IsProcessingMessages=function()return false end
+DiplomacyManager={RequestSession=record};Locale={Lookup=function(s)return s end}
+GameInfo={DiplomaticActions={DIPLOACTION_DECLARE_FRIENDSHIP={Name="Friendship"}}}
+local function card(category,order)
+  state.turn=state.turn+1
+  local c={id=category,title=category,category=category,order=order,x=5,y=3}
+  if category=="settlement" or category=="improvement" or category=="move" then
+    c.unitID=102;c.unitLabel="Warrior 2";c.origin="in Ottawa";c.startX=4;c.startY=4
+    if category~="move" then c.x=4;c.y=4 end
+  end
+  state.choices={c}
+  Events.CityAddedToMap.fire();ContextPtr.tick(1);a.Status()
+  assert(a.Rank(t,status.revision,100+state.turn,{{id=c.id,score=90,reason="reason",tradeoff="cost"}},""))
+  return items[#items].Apply.click
+end
+for _,entry in ipairs({
+  {"move",{},"MOVE_TO"},{"settlement",{},"FOUND_CITY"},{"improvement",{improvement=9},"BUILD_IMPROVEMENT"},
+  {"Technologies",{hash=91,name="Pottery"},"RESEARCH"},{"Civics",{hash=92,name="Code of Laws"},"PROGRESS_CIVIC"},
+  {"production",{hash=41,city=33,group="Units",name="Scout"},"BUILD"},
+  {"placement",{hash=42,city=33,group="Districts",name="Campus"},"BUILD"},
+  {"diplomacy",{other=3,action="DIPLOACTION_DECLARE_FRIENDSHIP"},"DECLARE_FRIEND"},
+  {"turn",{},"ACTION_ENDTURN"}}) do
+  local n=#calls
+  local click=card(entry[1],entry[2])
+  assert(#calls==n);click();click();assert(#calls==n+1,entry[1])
+  local msg=calls[#calls]; local kind=entry[1]
+  if kind=="turn" then assert(msg[1]==entry[3])
+  elseif kind=="diplomacy" then assert(msg[1]==0 and msg[2]==3 and msg[3]==entry[3])
+  else
+    assert(msg[2]==entry[3])
+    if kind=="move" then assert(msg[1]==second and msg[3].PARAM_X==5 and msg[3].PARAM_Y==3) end
+    if kind=="improvement" then assert(msg[3].PARAM_IMPROVEMENT_TYPE==9) end
+    if kind=="Technologies" then assert(msg[1]==0 and msg[3].PARAM_TECH_TYPE==91) end
+    if kind=="Civics" then assert(msg[3].PARAM_CIVIC_TYPE==92) end
+    if kind=="production" then assert(msg[1]=="Ottawa" and msg[3].PARAM_UNIT_TYPE==41 and msg[3].PARAM_QUEUE_DESTINATION_LOCATION==0) end
+    if kind=="placement" then assert(msg[3].PARAM_DISTRICT_TYPE==42 and msg[3].PARAM_X==5) end
+  end
+end
+local n=#calls
+local old=card("move",{})
+state.choices={};old();assert(#calls==n)
+local keep=card("production",{keep=true,name="Scout"});keep();ContextPtr.tick(1);a.Status()
+assert(#calls==n and #state.choices==0)
+print("Card actions passed: unit orders, research, civics, production, placement, diplomacy, end turn, keep, stale and repeat clicks")

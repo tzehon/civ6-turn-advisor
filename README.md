@@ -1,12 +1,12 @@
 # Civ VI Turn Advisor for macOS
 
-A native Civ VI HUD panel ranks legal actions in your single-player game. You move, build, research and end turns through the normal game controls.
+A native Civ VI HUD panel ranks legal actions in your single-player game. Click the action on any ranked card to issue that order inside Civ VI. The model supplies rankings and explanations. Only your click submits an order.
 
 ## Play
 
 Launch Civilization VI from Steam as usual. With automatic launch enabled, a small macOS login helper starts the companion when Civ opens and stops it when you quit the game. It also recognizes a Civ session that is already running. You can leave Terminal closed.
 
-Enable **Turn Advisor** under **Additional Content → Mods**, then start or load a single-player campaign. Fullscreen works. The advisor sits to the left of the production menu. In **Moves**, the first card opens with its explanation, trade-off and comparison. Click another card for its reasoning. **Find unit** selects the exact unit. **Show destination** marks the target hex in gold and the starting unit in blue. The panel stays open on your expanded card. The camera places the marked tile beside it. **Clear pins** removes the markers. Duplicate names get numbered within the current roster, and each unit card describes its position relative to a city or terrain. The header close button collapses the panel. **Advisor** reopens it.
+Enable **Turn Advisor** under **Additional Content → Mods**, then start or load a single-player campaign. Fullscreen works. The advisor sits to the left of the production menu. In **Moves**, the first card opens with its explanation, trade-off and comparison. Click another card for its reasoning. Each card has an action button, including **Found city**, **Move Warrior**, **Research Pottery**, and **End turn** when eligible. **Map** previews the exact unit and target hex. The card rechecks the current position before submitting and blocks duplicate clicks while Civ updates. **Keep** acknowledges the current build or research choice for this turn. The panel stays open on your expanded card. The camera places the marked tile beside it. **Clear pins** removes the markers. Duplicate names get numbered within the current roster, and each unit card describes its position relative to a city or terrain. The header close button collapses the panel. **Open** reopens it.
 
 **Why #1 over #2?** asks about the list on screen. In **Advisor chat**, type a question and press Return or **Send**. Try “What can Ottawa build right now?” or “I want a science victory.” A list reference follows the displayed list into chat. New rankings preserve your draft. Type `/ping` to test both directions with the authoritative game turn.
 
@@ -45,7 +45,7 @@ The companion reconnects to FireTuner when a campaign loads. Close other tuner c
 - **Production and districts.** The reader examines each owned city and its current queue. It checks ordinary units, buildings, projects, and placement targets for districts and wonders. The current queue can appear as a “Continue” choice. Purchases, corps/army variants and repair-specific menu entries have limited coverage.
 - **Research, civics and builders.** The live player’s technology and civic availability, boosts, current selections, unit charges and legal improvement targets constrain suggestions.
 - **Diplomacy and expansions.** The reader uses met rivals, visible units, current war status, diplomatic-action availability, city loyalty and diplomatic favor where available. It supplies civilization abilities, ruleset, speed and difficulty. Specialist expansion screens, World Congress voting and negotiated deals have limited coverage.
-- **End Turn.** Offered when the engine reports no turn blocker, ready unit or pending city strike. It is a recommendation only.
+- **End Turn.** Offered when the engine reports no turn blocker, ready unit or pending city strike. Click **End turn** to submit Civ’s standard end-turn request.
 
 Campaign state lives in `~/Library/Application Support/Civ6 Turn Advisor/campaigns.sqlite`. The journal includes observations, the active thread ID, displayed lists and strategy. A campaign key combines game and map seeds, local player, civilization and ruleset. Recreating a game with all of those values identical can collide. Sightings are turn-stamped and filtered by plot and unit visibility. The model receives a separate last-known list. Loading an earlier turn removes later local checkpoints and rewinds the model history. A fresh load of the same turn conservatively drops ambiguous same-turn chat and observations. If in-place rewind is unavailable, the companion rebuilds the active conversation from retained safe checkpoints.
 
@@ -65,7 +65,7 @@ With Lua 5.3 available, also run `lua tests/panel.lua`. The suite exercises the 
 
 `python3 -B model_probe.py --sample` separately tests a signed-in model round trip over MCP with synthetic turn 37. For a live transport-only diagnostic, stop the regular companion, run `python3 -B probe.py`, and send a message in **Advisor chat**. `python3 -B model_probe.py` tests the same UI path with the model. Restart `./advisor` for normal rankings.
 
-The companion implements the local Nexus frame protocol independently. The reference repository at commit `75d7ec33b301072a56530ab163417ce701b9f698` had no repository license file or package license declaration. No source from it was incorporated. The model’s stdio MCP server only serves the immutable decision packet for its turn. It exposes `campaign_view`, `legal_choices`, and `shown_list`. The private UI transport accepts data for presentation, with byte-escaped strings and validated IDs. [FireTuner reference](https://github.com/JonesDevlin/Civ6MCP) · [App-server protocol](https://developers.openai.com/codex/app-server)
+The companion implements the local Nexus frame protocol independently. The reference repository at commit `75d7ec33b301072a56530ab163417ce701b9f698` had no repository license file or package license declaration. No source from it was incorporated. The model’s stdio MCP server only serves the immutable decision packet for its turn. It exposes `campaign_view`, `legal_choices`, and `shown_list`. Gameplay commands originate in the clicked native card. The private UI transport accepts data for presentation, with byte-escaped strings and validated IDs. [FireTuner reference](https://github.com/JonesDevlin/Civ6MCP) · [App-server protocol](https://developers.openai.com/codex/app-server)
 
 ## Uninstall
 

@@ -24,15 +24,16 @@
           <Label ID="Score" Anchor="C,C" Style="WhiteSemiBold14" ToolTip="Comparative priority out of 100"/>
         </Image>
       </GridButton>
+      <Stack StackGrowth="Right" StackPadding="5">
+        <GridButton ID="Apply" Size="240,29" Style="TabButton" String="Do this"/>
+        <GridButton ID="Focus" Size="64,29" Style="TabButton" String="Map" ToolTip="Preview this recommendation on the map"/>
+      </Stack>
       <Stack ID="Body" StackGrowth="Down" StackPadding="5" Offset="9,0">
         <Label ID="Why" Style="WhiteSemiBold14" Color0="235,222,187,255" WrapWidth="321"/>
         <Label ID="Cost" Style="FontNormal14" WrapWidth="321"/>
         <Label ID="Lead" Style="FontNormal14" WrapWidth="321"/>
         <Label ID="Location" Style="WhiteSemiBold14" WrapWidth="316"/>
-        <Stack StackGrowth="Right" StackPadding="5">
-          <GridButton ID="Unit" Size="112,28" Style="TabButton" String="Find unit" ToolTip="Select this unit and mark its position"/>
-          <GridButton ID="Focus" Size="156,28" Style="TabButton" String="Show destination" ToolTip="Mark the exact hex on the map"/>
-        </Stack>
+
       </Stack>
     </Stack>
   </Instance>

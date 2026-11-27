@@ -53,8 +53,12 @@ class Checks(unittest.TestCase):
         self.assertTrue(set(re.findall(r'Controls\.(\w+)',lua))<=ids)
         manifest=ElementTree.parse(ROOT/'mod/TurnAdvisor.modinfo')
         for f in manifest.findall('.//File'): self.assertTrue((ROOT/'mod'/f.text).is_file())
-        for src in (ROOT/'mod').glob('*.lua'):
-            self.assertNotRegex(src.read_text(),r'\b(RequestOperation|RequestCommand|RequestPlayerOperation|RequestAction|SetProperty|ForceEndTurn)\b')
+        mutators=r'\b(RequestOperation|RequestCommand|RequestPlayerOperation|RequestAction|SetProperty|ForceEndTurn)\b'
+        self.assertNotRegex((ROOT/'mod/AdvisorState.lua').read_text(),mutators)
+        before, dispatch=lua.split('local function submit(c)')
+        _,after=dispatch.split('local function lockActions(locked)')
+        self.assertNotRegex(before+after,mutators)
+        self.assertEqual(lua.count('pcall(submit,'),1)
 
     def test_timeline_and_exact_list(self):
         j=Journal(':memory:')

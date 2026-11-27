@@ -22,8 +22,8 @@ function AdvisorJSON(v)
   return "{"..table.concat(items,",").."}"
 end
 local function tile(x,y) return "("..x..", "..y..")" end
-local function add(s,id,category,title,fact,x,y)
-  table.insert(s.choices,{id=id,category=category,title=title,fact=fact,x=x,y=y})
+local function add(s,id,category,title,fact,x,y,order)
+  table.insert(s.choices,{id=id,category=category,title=title,fact=fact,x=x,y=y,order=order})
 end
 local function tileFacts(p,player,vis)
   local parts={Locale.Lookup(GameInfo.Terrains[p:GetTerrainType()].Name)}
@@ -70,9 +70,11 @@ local function builds(s,c)
       local key="build/"..city.id.."/"..row.Hash
       local subject=row.Hash
       if group=="Units" then subject={UnitType=row.Hash,MilitaryFormationType=MilitaryFormationTypes.STANDARD_MILITARY_FORMATION} end
+      local build={group=group,hash=row.Hash,city=city.id,name=title}
       if row.Hash==current then
+        build.keep=true
         city.queue=title
-        add(s,key,"production","Continue "..title.." in "..name,q:GetTurnsLeft().." turns remaining in the current queue.",city.x,city.y)
+        add(s,key,"production","Continue "..title.." in "..name,q:GetTurnsLeft().." turns remaining in the current queue.",city.x,city.y,build)
       elseif not row.MustPurchase and not row.InternalOnly and q:CanProduce(subject,true) and q:CanProduce(subject,false) then
         local turns=q:GetTurnsLeft(row.Hash)
         local fact=name.." has "..city.population.." population. Build time: "..turns.." turns."
@@ -82,11 +84,11 @@ local function builds(s,c)
           for _,idx in ipairs(targets and targets[CityOperationResults.PLOTS] or {}) do
             local p=Map.GetPlotByIndex(idx)
             if p and p:GetOwner()==s.player then
-              add(s,key.."/"..idx,"placement","Place "..title.." in "..name.." at "..tile(p:GetX(),p:GetY()),fact,p:GetX(),p:GetY())
+              add(s,key.."/"..idx,"placement","Place "..title.." in "..name.." at "..tile(p:GetX(),p:GetY()),fact,p:GetX(),p:GetY(),build)
             end
           end
         else
-          add(s,key,"production","Build "..title.." in "..name,fact,city.x,city.y)
+          add(s,key,"production","Build "..title.." in "..name,fact,city.x,city.y,build)
         end
       end
     end
@@ -131,7 +133,7 @@ local function unitChoices(s,u,vis,name)
     for _,id in ipairs(valid and results and results[UnitOperationResults.IMPROVEMENTS] or {}) do
       args[UnitOperationTypes.PARAM_IMPROVEMENT_TYPE]=id
       if UnitManager.CanStartOperation(u,UnitOperationTypes.BUILD_IMPROVEMENT,nil,args,true) then
-        add(s,key.."improve/"..id,"improvement","Build "..Locale.Lookup(GameInfo.Improvements[id].Name).." with "..name,u:GetBuildCharges().." builder charges remain.",x,y)
+        add(s,key.."improve/"..id,"improvement","Build "..Locale.Lookup(GameInfo.Improvements[id].Name).." with "..name,u:GetBuildCharges().." builder charges remain.",x,y,{improvement=GameInfo.Improvements[id].Hash})
       end
     end
   end
@@ -171,7 +173,7 @@ local function research(s,player)
         local title=Locale.Lookup(row.Name)
         local prefix=current==row.Index and "Continue " or (isTech and "Research " or "Pursue ")
         local boosted=(isTech and tech:HasBoostBeenTriggered(row.Index)) or (not isTech and culture:HasBoostBeenTriggered(row.Index))
-        add(s,group.."/"..row.Index,group,prefix..title,(current==-1 and "No selection. " or "")..(boosted and "Boost triggered." or "Boost has not triggered."))
+        add(s,group.."/"..row.Index,group,prefix..title,(current==-1 and "No selection. " or "")..(boosted and "Boost triggered." or "Boost has not triggered."),nil,nil,{hash=row.Hash,name=title,keep=current==row.Index})
       end
     end
   end
@@ -188,7 +190,7 @@ local function rivals(s,p,vis)
           local ok,result=dip:IsDiplomaticActionValid(key,id,true)
           local cost=dip:GetDiplomaticActionCost(key)
           if ok and (not result or not result.FailureReasons or #result.FailureReasons==0) and cost<=s.gold then
-            add(s,"diplo/"..id.."/"..key,"diplomacy",Locale.Lookup(action.Name).." — "..name,"Current cost is "..cost.." gold; treasury "..s.gold..".")
+            add(s,"diplo/"..id.."/"..key,"diplomacy",Locale.Lookup(action.Name).." — "..name,"Current cost is "..cost.." gold; treasury "..s.gold..".",nil,nil,{other=id,action=key})
           end
         end
       end
