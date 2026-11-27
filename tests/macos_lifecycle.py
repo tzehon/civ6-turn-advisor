@@ -1,4 +1,4 @@
-"""Exercise the installed watcher with a disposable macOS app and an isolated companion."""
+"""Exercise the current watcher with a disposable macOS app and an isolated companion."""
 import os
 from pathlib import Path
 import plistlib
@@ -9,7 +9,7 @@ import tempfile
 import time
 import uuid
 
-WATCHER = Path.home() / 'Library/Application Support/Civ6 Turn Advisor/SteamWatcher'
+WATCHER_SOURCE = Path(__file__).resolve().parents[1] / 'macos/SteamWatcher.swift'
 
 
 def wait_for(condition, description):
@@ -51,7 +51,9 @@ with (here/'running.lock').open('a') as lock:
 """)
     companion.chmod(0o700)
     events = lambda: counts.read_text().splitlines()
-    watcher = subprocess.Popen([str(WATCHER), bundle, str(companion), str(root)], start_new_session=True)
+    watcher_binary = root / 'SteamWatcher'
+    subprocess.run(['xcrun', 'swiftc', '-O', str(WATCHER_SOURCE), '-o', str(watcher_binary)], check=True)
+    watcher = subprocess.Popen([str(watcher_binary), bundle, str(companion), str(root)], start_new_session=True)
     children = []
     try:
         for cycle in range(2):

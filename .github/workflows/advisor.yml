@@ -1,0 +1,88 @@
+name: Advisor CI and releases
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  advisor:
+    name: Python and native panel tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run Python suite
+        run: python -B -m unittest discover -s tests -v
+      - name: Install Lua
+        run: sudo apt-get update -qq && sudo apt-get install -y lua5.3
+      - name: Run panel suite
+        run: lua5.3 tests/panel.lua
+
+  watcher:
+    name: macOS companion lifecycle
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -B tests/macos_lifecycle.py
+
+  package:
+    name: Package and smoke-test the advisor
+    needs: [advisor, watcher]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build distribution from tracked sources
+        run: |
+          git archive --format=zip --prefix=civ6-turn-advisor/ -o civ6-turn-advisor-macos.zip \
+            HEAD README.md advisor '*.py' ':!tests' mod macos
+      - name: Verify installation in a temporary home
+        run: |
+          unzip -q civ6-turn-advisor-macos.zip -d "$RUNNER_TEMP/package"
+          cd "$RUNNER_TEMP/package/civ6-turn-advisor"
+          test -x advisor
+          install_home="$RUNNER_TEMP/test-home"
+          env HOME="$install_home" python3 -B setup.py install
+          mod_dir="$install_home/Library/Application Support/Sid Meier's Civilization VI/Sid Meier's Civilization VI/Mods/TurnAdvisor"
+          cmp mod/TurnAdvisor.xml "$mod_dir/TurnAdvisor.xml"
+          grep -q 'function AdvisorCapture' "$mod_dir/TurnAdvisor.lua"
+          env HOME="$install_home" python3 -B setup.py uninstall
+          test ! -e "$mod_dir"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: advisor-distribution
+          path: civ6-turn-advisor-macos.zip
+          if-no-files-found: error
+
+  release:
+    name: Publish tagged release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: advisor-distribution
+      - name: Publish tested ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" civ6-turn-advisor-macos.zip --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" civ6-turn-advisor-macos.zip --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+          fi

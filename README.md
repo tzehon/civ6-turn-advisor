@@ -22,6 +22,8 @@ Drag the title banner to move the open panel. Drag the gold grip halfway down ei
 
 ## One-time setup and reconnect
 
+Use a checkout or extract the macOS ZIP attached to a tagged GitHub Release. Keep that folder in a stable location because the automatic launcher uses its path.
+
 This Mac has the Steam/Aspyr build, both expansion bundles, Python 3.15 and Codex CLI 0.172.0. The companion requires Python 3.11+ and `codex` on PATH. It uses Python’s standard library. To install or update the mod from the project directory:
 
 ```zsh
@@ -62,6 +64,14 @@ python3 -B -m unittest discover -s tests -v
 ```
 
 With Lua 5.3 available, also run `lua tests/panel.lua`. The suite exercises the sample Ottawa snapshot, recommendation counts, duplicate and unavailable IDs, scores, exact-list chat, stale answers, map focus, collapsing cards, draft preservation, rollback and the three read-only MCP tools.
+
+The macOS lifecycle suite builds the Swift watcher from this checkout and tests startup, shutdown, and adoption of an existing companion. Run it in a graphical macOS session with Xcode Command Line Tools.
+
+```zsh
+python3 -B tests/macos_lifecycle.py
+```
+
+GitHub Actions runs the Python, Lua and macOS suites on pushes and pull requests. A passing run packages the macOS distribution and checks installation and removal in a temporary home. Pushing a version tag such as `v1.0.0` publishes that ZIP to GitHub Releases after the checks pass.
 
 `python3 -B model_probe.py --sample` separately tests a signed-in model round trip over MCP with synthetic turn 37. For a live transport-only diagnostic, stop the regular companion, run `python3 -B probe.py`, and send a message in **Advisor chat**. `python3 -B model_probe.py` tests the same UI path with the model. Restart `./advisor` for normal rankings.
 
