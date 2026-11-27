@@ -36,11 +36,16 @@
       </Stack>
     </Stack>
   </Instance>
-  <Grid ID="Toggle" Anchor="L,T" Size="157,34" Style="WindowFillHUD" Hidden="1">
-    <Label Offset="7,7" Style="WhiteSemiBold14" String="≡  Advisor"/>
+  <Container ID="Toggle" Anchor="L,T" Size="157,34" Hidden="1" ConsumeMouse="1">
+    <Box Size="157,34" Color="112,91,54,255"/>
+    <Box Offset="1,1" Size="155,32" Color="16,41,62,255"/>
+    <Box Offset="8,12" Size="9,1" Color="211,189,142,255"/>
+    <Box Offset="8,16" Size="9,1" Color="211,189,142,255"/>
+    <Box Offset="8,20" Size="9,1" Color="211,189,142,255"/>
+    <Label ID="BarTitle" Anchor="L,C" Offset="23,0" Style="WhiteSemiBold14" String="Advisor"/>
     <Drag ID="BarHandle" Size="87,34" Buttons="L" DragThreshold="1" SnapBackSpeed="0" ToolTip="Drag the collapsed advisor"/>
-    <GridButton ID="OpenBar" Anchor="R,C" Offset="2,0" Size="68,30" Style="TabButton" String="Open"/>
-  </Grid>
+    <GridButton ID="OpenBar" Anchor="R,C" Offset="3,0" Size="65,26" Style="TabButton" String="Open"/>
+  </Container>
   <Grid ID="Panel" Anchor="L,T" Offset="366,62" Size="376,452" Style="WindowFillHUD" ConsumeMouse="1">
     <Grid Anchor="C,T" Size="parent+8,54" Style="HeaderBannerRight">
       <Label ID="Heading" Anchor="C,T" Offset="0,8" Style="BannerHeaderText" String="Turn Advisor"/>
