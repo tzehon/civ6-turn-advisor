@@ -2,6 +2,27 @@
 
 Civ VI determines what you can do. The Lua mod reads the current position and builds a list of legal choices. A Python companion sends those choices and your campaign history to Codex for ranking. The mod displays the answer in fullscreen. Clicking **Research Mining**, for example, submits that specific order through Civ’s own UI API.
 
+## How the components connect
+
+```mermaid
+flowchart TB
+    accTitle: Advisor components and their connections
+    accDescr: The Mac companion exchanges messages with the Civ panel and starts Codex. The model reads a snapshot through MCP. A player click in the panel submits an order to Civ.
+    subgraph Game["Inside Civ VI"]
+        Engine["Civ VI game state"]
+        Panel["Native Lua and XML panel"]
+        Engine -->|Visible facts and legal choices| Panel
+        Panel -->|Order on player click| Engine
+    end
+    Watcher["macOS Steam watcher"] -->|Launches| Companion["Python companion"]
+    Panel <-->|FireTuner on localhost| Companion
+    Companion <-->|Campaign checkpoints and lists| Journal[("campaigns.sqlite")]
+    Companion -->|Writes each decision| Packet["Temporary decision packet"]
+    Companion <-->|JSON over stdio| Codex["Codex app-server"]
+    Codex <-->|Tool calls and results| MCP["Read-only MCP server"]
+    Packet -->|Snapshot data| MCP
+```
+
 ## Follow one recommendation
 
 ```mermaid
@@ -46,6 +67,25 @@ sequenceDiagram
 A single turn can have several rankings. The **campaign key** identifies the game, the **load token** identifies this instance of the panel, and the **revision** identifies a captured position within that load. A **displayed list ID** identifies the particular ranking the player saw. A chat request carries its list ID and its own request ID. The companion retrieves that list from the journal and supplies it through `shown_list`. This lets the model explain an earlier ranking and consult `legal_choices` for what is possible now.
 
 The companion stores `campaigns.sqlite` and `preferences.json` under `~/Library/Application Support/Civ6 Turn Advisor/`. SQLite maps the campaign to its app-server thread and records a checkpoint when a model turn starts. The companion records a list as displayed after the panel accepts it. The decision packet is temporary. The model can read the game facts included in that packet through MCP, while gameplay orders originate in the panel’s click handler.
+
+## What happens when you reload a save
+
+```mermaid
+flowchart TD
+    accTitle: Campaign history after loading a save
+    accDescr: A new campaign starts a thread. An existing campaign resumes its thread and checks for checkpoints on a discarded timeline. A rewind trims local history and reverts or replaces the thread.
+    Load["Read the loaded campaign key and turn"] --> Known{"Stored thread for this campaign?"}
+    Known -->|No| New["Start and store a campaign thread"]
+    Known -->|Yes| Resume["Resume the stored thread"]
+    Resume --> Cut{"Any checkpoints at or after the loaded turn?"}
+    Cut -->|No| Ready["Build the next decision packet"]
+    Cut -->|Yes| Revert["Revert to before the first affected model turn"]
+    Revert -->|Succeeded| Trim["Trim local checkpoints from the cutoff onward"]
+    Revert -->|Revert unavailable| Replace["Start and store a replacement thread"]
+    Replace --> Trim
+    Trim --> Ready
+    New --> Ready
+```
 
 On loading an earlier save, the companion finds the first checkpoint at or after the loaded turn, reverts the model thread to before that checkpoint, and trims the local history. If in-place revert is unavailable, it starts a replacement thread with retained campaign context. Reloading the same turn also drops that turn’s ambiguous history. The campaign key combines the game and map seeds, local player, civilization and ruleset, so recreating a game with identical inputs can reuse the key. [Journal and cutoff logic](../decisions.py) · [Thread recovery](../companion.py)
 
