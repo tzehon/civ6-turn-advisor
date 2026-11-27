@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Mod id="172abb50-b340-4c67-b2c5-11fdefb0a110" version="1">
+  <Properties><Name>Turn Advisor</Name><Description>Single-player strategy advice and chat.</Description><Authors>Local</Authors><CompatibleVersions>1.2,2.0</CompatibleVersions><AffectsSavedGames>0</AffectsSavedGames></Properties>
+  <InGameActions><ImportFiles id="TurnAdvisorIncludes"><File>AdvisorState.lua</File></ImportFiles><AddUserInterfaces id="TurnAdvisorPanel"><Properties><Context>InGame</Context></Properties><File>TurnAdvisor.xml</File></AddUserInterfaces></InGameActions>
+  <Files><File>AdvisorState.lua</File><File>TurnAdvisor.xml</File><File>TurnAdvisor.lua</File></Files>
+</Mod>

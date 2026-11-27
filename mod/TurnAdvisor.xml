@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Context Name="TurnAdvisor" Style="FontNormal16">
+  <WorldAnchor ID="OriginPin" Size="2,2" Hidden="1" ConsumeMouse="0">
+    <Box Anchor="C,B" Size="4,29" Color="93,220,236,255"/>
+    <Grid Anchor="C,B" Offset="0,27" Size="165,29" Texture="Controls_SubHeader2" SliceCorner="20,1" SliceTextureSize="40,40"><Label ID="OriginText" Anchor="C,C" Style="WhiteSemiBold14" Color0="158,243,255,255"/></Grid>
+  </WorldAnchor>
+  <WorldAnchor ID="TargetPin" Size="2,2" Hidden="1" ConsumeMouse="0">
+    <Box Anchor="C,B" Size="4,20" Color="255,211,95,255"/>
+    <Grid Anchor="C,B" Offset="0,18" Size="155,30" Texture="Controls_SubHeader2" SliceCorner="20,1" SliceTextureSize="40,40"><Label ID="TargetText" Anchor="C,C" Style="WhiteSemiBold14" Color0="255,224,136,255"/></Grid>
+  </WorldAnchor>
+  <Instance Name="Pick">
+    <Stack ID="Root" Size="346,0" StackGrowth="Down" StackPadding="3">
+      <GridButton ID="Select" Size="346,48" Texture="QueueSlot_Button" SliceCorner="20,23" SliceSize="2,2" SliceTextureSize="42,48" StateOffsetIncrement="0,48" ToolTip="Show or hide the reasoning">
+        <Box ID="Accent" Offset="5,7" Size="3,34" Color="73,145,163,255"/>
+        <Label ID="Symbol" Offset="12,0" Anchor="L,C" Style="FontNormal20"/>
+        <Label ID="Title" Offset="41,0" Anchor="L,C" WrapWidth="224" Style="WhiteSemiBold14"/>
+        <Image Anchor="R,C" Offset="8,0" Size="58,23" Texture="CityPanel_MeterSmallBacking">
+          <Label ID="Score" Anchor="C,C" Style="WhiteSemiBold14" ToolTip="Comparative priority out of 100"/>
+        </Image>
+      </GridButton>
+      <Stack ID="Body" StackGrowth="Down" StackPadding="5" Offset="9,0">
+        <Label ID="Why" Style="WhiteSemiBold14" Color0="235,222,187,255" WrapWidth="321"/>
+        <Label ID="Cost" Style="FontNormal14" WrapWidth="321"/>
+        <Label ID="Lead" Style="FontNormal14" WrapWidth="321"/>
+        <Label ID="Location" Style="WhiteSemiBold14" WrapWidth="316"/>
+        <Stack StackGrowth="Right" StackPadding="5">
+          <GridButton ID="Unit" Size="112,28" Style="TabButton" String="Find unit" ToolTip="Select this unit and mark its position"/>
+          <GridButton ID="Focus" Size="156,28" Style="TabButton" String="Show destination" ToolTip="Mark the exact hex on the map"/>
+        </Stack>
+      </Stack>
+    </Stack>
+  </Instance>
+  <GridButton ID="Toggle" Anchor="R,T" Offset="366,62" Size="156,34" Style="TabButton" String="[ICON_Capital] Advisor" Hidden="1"/>
+  <Grid ID="Panel" Anchor="R,T" Offset="366,62" Size="376,452" Style="WindowFillHUD" ConsumeMouse="1">
+    <Grid Anchor="C,T" Size="parent+8,54" Style="HeaderBannerRight">
+      <Label ID="Heading" Anchor="C,T" Offset="0,8" Style="BannerHeaderText" String="Turn Advisor"/>
+      <Button ID="Collapse" Anchor="R,T" Offset="2,0" Style="CloseButtonSmall" ToolTip="Collapse advisor"/>
+    </Grid>
+    <GridButton ID="MovesTab" Offset="12,40" Size="170,30" Style="TabButton" String="[ICON_Strength]  Moves"/>
+    <GridButton ID="ChatTab" Offset="187,40" Size="176,30" Style="TabButton" String="Advisor chat"/>
+    <Box ID="MoveMark" Offset="30,71" Size="134,2" Color="231,183,96,255"/>
+    <Box ID="ChatMark" Offset="208,71" Size="134,2" Color="231,183,96,255" Hidden="1"/>
+    <Label ID="Status" Offset="17,81" Style="WhiteSemiBold14" WrapWidth="245" String="Connecting to campaign…"/>
+    <GridButton ID="ClearPins" Anchor="R,T" Offset="12,77" Size="92,24" Style="TabButton" String="Clear pins" Hidden="1"/>
+    <ScrollPanel ID="Scroll" Offset="10,107" Size="356,276" Vertical="1" AutoScrollBar="1">
+      <ScrollBar Style="Slider_Blue" Anchor="R,T"/>
+      <Stack ID="Picks" StackGrowth="Down" StackPadding="5"/>
+    </ScrollPanel>
+    <ScrollPanel ID="ChatScroll" Offset="16,109" Size="344,264" Vertical="1" AutoScrollBar="1" Hidden="1">
+      <ScrollBar Style="Slider_Blue" Anchor="R,T"/>
+      <Label ID="Reply" WrapWidth="322" Style="FontNormal16"/>
+    </ScrollPanel>
+    <Grid ID="CompareArea" Offset="10,384" Size="356,58" Texture="Controls_SubHeader2" SliceCorner="20,1" SliceTextureSize="40,40">
+      <GridButton ID="Compare" Anchor="C,C" Size="239,32" Style="TabButton" String="Why #1 over #2?"/>
+    </Grid>
+    <Container ID="Composer" Offset="13,381" Size="352,62" Hidden="1">
+      <Label String="Ask about this turn" Style="WhiteSemiBold14"/>
+      <Box Offset="0,20" Size="273,31" Color="67,100,121,255">
+        <Box Offset="1,1" Size="271,29" Color="13,30,46,255"/>
+        <EditBox ID="Draft" Offset="6,3" Size="259,25" Style="FontNormal16" EditMode="1" FocusStop="1" MaxLength="600"/>
+      </Box>
+      <GridButton ID="Send" Offset="277,18" Size="73,34" Style="TabButton" String="Send"/>
+    </Container>
+    <Image Anchor="C,B" Size="parent,7" Texture="Controls_WoodenRim.dds"/>
+  </Grid>
+</Context>
