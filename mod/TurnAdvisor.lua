@@ -9,7 +9,157 @@ local chatMode=false
 local chatList=0
 local transcript={}
 local focusNotice=nil
+local menu,field=nil,nil
+local changes={}
+local changeID=0
+local initialSettings=true
+local moved=false
+local bounds={}
+local screenWidth,screenHeight=0,0
+local settingRows={}
+local function queueChange(key,value)
+  changeID=changeID+1
+  table.insert(changes,{id=changeID,field=key,value=value})
+end
+local function clamp(v,lo,hi) return math.max(lo,math.min(hi,math.floor(v+.5))) end
+local function fitCard(item,w)
+  item.Root:SetSizeX(w-30)
+  item.Select:SetSizeX(w-30)
+  item.Title:SetWrapWidth(w-152)
+  for _,label in ipairs({item.Why,item.Cost,item.Lead,item.Location}) do label:SetWrapWidth(w-57) end
+  item.Body:CalculateSize()
+  item.Root:CalculateSize()
+end
+local function layout(x,y,w,h)
+  screenWidth,screenHeight=UIManager:GetScreenSizeVal()
+  w=clamp(w,math.min(376,screenWidth),screenWidth)
+  h=clamp(h,math.min(318,screenHeight),screenHeight)
+  local compact=Controls.Panel:IsHidden()
+  x=clamp(x,0,screenWidth-(compact and 157 or w))
+  y=clamp(y,0,screenHeight-(compact and 34 or h))
+  local sizeChanged=bounds.w~=w or bounds.h~=h
+  bounds={x=x,y=y,w=w,h=h}
+  Controls.Panel:SetOffsetVal(math.min(x,screenWidth-w),math.min(y,screenHeight-h))
+  Controls.Toggle:SetOffsetVal(x,y)
+  if not sizeChanged then return end
+  Controls.Panel:SetSizeVal(w,h)
+  local modelWidth=math.floor((w-30)*.46)
+  local effortWidth=math.floor((w-30)*.29)
+  Controls.ModelSlot:SetSizeX(modelWidth)
+  Controls.EffortSlot:SetSizeX(effortWidth)
+  Controls.SpeedSlot:SetSizeX(w-30-modelWidth-effortWidth)
+  Controls.EffortSlot:SetOffsetVal(15+modelWidth,37)
+  Controls.SpeedSlot:SetOffsetVal(18+modelWidth+effortWidth,37)
+  local half=math.floor((w-28)/2)
+  for i,pair in ipairs({{Controls.MovesTab,Controls.MoveMark},{Controls.ChatTab,Controls.ChatMark}}) do
+    local left=12+(i-1)*(half+4)
+    pair[1]:SetOffsetVal(left,84); pair[1]:SetSizeX(half)
+    pair[2]:SetOffsetVal(left+12,115); pair[2]:SetSizeX(half-24)
+  end
+  Controls.Scroll:SetSizeVal(w-20,h-220)
+  Controls.ChatScroll:SetSizeVal(w-32,h-232)
+  Controls.Reply:SetWrapWidth(w-54)
+  Controls.CompareArea:SetOffsetVal(10,h-68)
+  Controls.CompareArea:SetSizeX(w-20)
+  Controls.Composer:SetSizeX(w-24)
+  Controls.Composer:SetOffsetVal(13,h-71)
+  Controls.InputFrame:SetSizeX(w-110)
+  Controls.InputFill:SetSizeX(w-112)
+  Controls.Draft:SetSizeX(w-123)
+  Controls.Send:SetOffsetVal(w-103,18)
+  for _,item in ipairs(picks) do fitCard(item,w) end
+  Controls.PickerPopup:SetHide(true)
+  field=nil
+  Controls.Picks:CalculateSize()
+  Controls.Scroll:CalculateInternalSize()
+  Controls.ChatScroll:CalculateInternalSize()
+  Controls.SettingsList:CalculateSize()
+  Controls.SettingsScroll:CalculateInternalSize()
+end
+local function defaultLayout()
+  local sw=UIManager:GetScreenSizeVal()
+  layout(sw-742,62,376,452)
+end
+local function drag(handle,sizing)
+  local start=nil
+  local function down()
+    local mx,my=UIManager:GetMousePos()
+    start={mx=mx,my=my,x=bounds.x,y=bounds.y,w=bounds.w,h=bounds.h}
+  end
+  local function update()
+    if not start then down() end
+    local mx,my=UIManager:GetMousePos()
+    local dx,dy=mx-start.mx,my-start.my
+    if sizing then layout(start.x,start.y,math.min(screenWidth-start.x,start.w+dx),math.min(screenHeight-start.y,start.h+dy))
+    else layout(start.x+dx,start.y+dy,start.w,start.h) end
+  end
+  handle:RegisterCallback(Drag.eDown,down)
+  handle:RegisterCallback(Drag.eDrag,update)
+  handle:RegisterCallback(Drag.eDrop,function()
+    if start then update(); start=nil; moved=true; queueChange("window",bounds) end
+  end)
+end
+local names={model="Model",effort="Reasoning effort",speed="Speed"}
+local pickers={model=Controls.ModelPicker,effort=Controls.EffortPicker,speed=Controls.SpeedPicker}
+local function closePicker()
+  Controls.PickerPopup:SetHide(true)
+  field=nil
+end
+local function toolbar()
+  for key,button in pairs(pickers) do
+    local row=menu and menu[key]
+    button:SetDisabled(not row)
+    if row then
+      local label=row.label:gsub("^Default · ",""):gsub(" %(.+ unavailable%)$","")
+      for _,change in ipairs(changes) do if change.field==key then label="Saving…" end end
+      button:SetText(label.." ▾")
+      button:SetToolTipString(names[key].."  ·  "..row.choices[1].label)
+    end
+  end
+end
+local function openPicker(key)
+  if field==key then closePicker(); return end
+  if not menu then return end
+  local row=menu[key]
+  field=key
+  Controls.SettingsList:DestroyAllChildren()
+  settingRows={}
+  local height=math.min(246,bounds.h-90,40+#row.choices*35)
+  local x=key=="model" and 12 or (key=="effort" and math.floor(bounds.w*.45) or bounds.w-257)
+  Controls.PickerPopup:SetOffsetVal(math.min(x,bounds.w-253),80)
+  Controls.PickerPopup:SetSizeY(height)
+  Controls.SettingsScroll:SetSizeY(height-37)
+  Controls.PickerTitle:SetText(names[key])
+  for _,option in ipairs(row.choices) do
+    local item={}
+    ContextPtr:BuildInstanceForControl("SettingChoice",item,Controls.SettingsList)
+    item.Caption:SetHide(true)
+    item.Choice:SetSizeX(220)
+    item.Choice:SetText((option.id==row.selected and "[ICON_Checkmark] " or "")..option.label)
+    local id=option.id
+    item.Choice:RegisterCallback(Mouse.eLClick,function()
+      queueChange(key,id)
+      closePicker()
+      toolbar()
+    end)
+    table.insert(settingRows,item)
+  end
+  Controls.PickerPopup:SetHide(false)
+  Controls.SettingsList:CalculateSize()
+  Controls.SettingsScroll:CalculateInternalSize()
+  Controls.SettingsScroll:SetScrollValue(0)
+end
+defaultLayout()
+drag(Controls.MoveHandle,false)
+drag(Controls.BarHandle,false)
+drag(Controls.ResizeHandle,true)
+for key,button in pairs(pickers) do
+  button:RegisterCallback(Mouse.eLClick,function() openPicker(key) end)
+end
+Controls.ClosePicker:RegisterCallback(Mouse.eLClick,closePicker)
+toolbar()
 local function tab(chat)
+  closePicker()
   if chat and not chatMode then chatList=shown end
   chatMode=chat
   Controls.MoveMark:SetHide(chat)
@@ -85,13 +235,15 @@ local function ask(kind)
   resize()
 end
 local function collapse(hidden)
+  closePicker()
   Controls.Panel:SetHide(hidden)
   Controls.Toggle:SetHide(not hidden)
+  layout(bounds.x,bounds.y,bounds.w,bounds.h)
 end
 Controls.ClearPins:RegisterCallback(Mouse.eLClick,clearPins)
 Controls.MovesTab:RegisterCallback(Mouse.eLClick,function() tab(false) end)
 Controls.ChatTab:RegisterCallback(Mouse.eLClick,function() tab(true) end)
-Controls.Toggle:RegisterCallback(Mouse.eLClick,function() clearPins(); collapse(false) end)
+Controls.OpenBar:RegisterCallback(Mouse.eLClick,function() clearPins(); collapse(false) end)
 Controls.Collapse:RegisterCallback(Mouse.eLClick,function() collapse(true) end)
 Controls.Compare:RegisterCallback(Mouse.eLClick,function()
   if not request and #picks>=2 then
@@ -111,7 +263,7 @@ local function status()
     request=nil
     chatLine("Advisor","Turn changed. Send your question again.")
   end
-  return AdvisorJSON({token=token,revision=rev,bytes=cached and #cached or 0,dirty=dirty,request=request,shown=shown,focus=focusNotice})
+  return AdvisorJSON({token=token,revision=rev,bytes=cached and #cached or 0,dirty=dirty,request=request,shown=shown,focus=focusNotice,settingsVersion=1,change=changes[1]})
 end
 local function matching(t,r)
   if t~=token or dirty then return false end
@@ -121,6 +273,18 @@ local function matching(t,r)
 end
 ExposedMembers.TurnAdvisor={
   Status=status,
+  Settings=function(t,id,fields,window,err)
+    if t~=token then return false end
+    if id~=0 and (not changes[1] or changes[1].id~=id) then return false end
+    if id~=0 then table.remove(changes,1) end
+    if initialSettings and window and not moved then layout(window.x,window.y,window.w,window.h) end
+    initialSettings=false
+    menu=fields
+    closePicker()
+    toolbar()
+    if err~="" then Controls.Status:SetText(err) end
+    return true
+  end,
   Chunk=function(t,r,first,count)
     if t~=token or rev~=r then return "" end
     return (cached:sub(first,first+count-1):gsub(".",function(c) return string.format("%02x",string.byte(c)) end))
@@ -178,7 +342,8 @@ ExposedMembers.TurnAdvisor={
         local y=findUnit and c.startY or c.y
         local left=Controls.Panel:GetScreenOffset()
         local width=UIManager:GetScreenSizeVal()
-        local cameraX=math.max(.12,math.min(.46,(left-48)/width))
+        local right=width-left-bounds.w
+        local cameraX=left>=right and math.max(.10,(left-52)/width) or math.min(.90,(left+bounds.w+52)/width)
         UI.LookAtPlotScreenPosition(x,y,cameraX,.55)
         Controls.ClearPins:SetHide(false)
         local selected=UI.GetHeadSelectedUnit()
@@ -189,6 +354,7 @@ ExposedMembers.TurnAdvisor={
       if c.unitID then item.Unit:RegisterCallback(Mouse.eLClick,function() locate(true) end) end
       if c.x then item.Focus:RegisterCallback(Mouse.eLClick,function() locate(false) end) end
       item.Root:CalculateSize()
+      fitCard(item,bounds.w)
       table.insert(picks,item)
     end
     shown=list
@@ -223,6 +389,8 @@ Events.LocalPlayerTurnBegin.Add(function()
   tab(false)
 end)
 ContextPtr:SetUpdate(function(delta)
+  local sw,sh=UIManager:GetScreenSizeVal()
+  if sw~=screenWidth or sh~=screenHeight then layout(bounds.x,bounds.y,bounds.w,bounds.h) end
   age=age+delta
   quiet=quiet+delta
   connectedAge=connectedAge+delta

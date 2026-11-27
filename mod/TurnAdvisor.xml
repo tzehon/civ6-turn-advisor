@@ -8,6 +8,12 @@
     <Box Anchor="C,B" Size="4,20" Color="255,211,95,255"/>
     <Grid Anchor="C,B" Offset="0,18" Size="155,30" Texture="Controls_SubHeader2" SliceCorner="20,1" SliceTextureSize="40,40"><Label ID="TargetText" Anchor="C,C" Style="WhiteSemiBold14" Color0="255,224,136,255"/></Grid>
   </WorldAnchor>
+  <Instance Name="SettingChoice">
+    <Stack ID="Row" StackGrowth="Down" StackPadding="3">
+      <Label ID="Caption" Style="WhiteSemiBold14" Color0="235,222,187,255"/>
+      <GridButton ID="Choice" Size="320,32" Style="TabButton"/>
+    </Stack>
+  </Instance>
   <Instance Name="Pick">
     <Stack ID="Root" Size="346,0" StackGrowth="Down" StackPadding="3">
       <GridButton ID="Select" Size="346,48" Texture="QueueSlot_Button" SliceCorner="20,23" SliceSize="2,2" SliceTextureSize="42,48" StateOffsetIncrement="0,48" ToolTip="Show or hide the reasoning">
@@ -30,23 +36,40 @@
       </Stack>
     </Stack>
   </Instance>
-  <GridButton ID="Toggle" Anchor="R,T" Offset="366,62" Size="156,34" Style="TabButton" String="[ICON_Capital] Advisor" Hidden="1"/>
-  <Grid ID="Panel" Anchor="R,T" Offset="366,62" Size="376,452" Style="WindowFillHUD" ConsumeMouse="1">
+  <Grid ID="Toggle" Anchor="L,T" Size="157,34" Style="WindowFillHUD" Hidden="1">
+    <Label Offset="7,7" Style="WhiteSemiBold14" String="≡  Advisor"/>
+    <Drag ID="BarHandle" Size="87,34" Buttons="L" DragThreshold="1" SnapBackSpeed="0" ToolTip="Drag the collapsed advisor"/>
+    <GridButton ID="OpenBar" Anchor="R,C" Offset="2,0" Size="68,30" Style="TabButton" String="Open"/>
+  </Grid>
+  <Grid ID="Panel" Anchor="L,T" Offset="366,62" Size="376,452" Style="WindowFillHUD" ConsumeMouse="1">
     <Grid Anchor="C,T" Size="parent+8,54" Style="HeaderBannerRight">
       <Label ID="Heading" Anchor="C,T" Offset="0,8" Style="BannerHeaderText" String="Turn Advisor"/>
+      <Drag ID="MoveHandle" Anchor="L,T" Offset="6,0" Size="parent-51,37" Buttons="L" DragThreshold="0" SnapBackSpeed="0" ToolTip="Drag to move the advisor"/>
       <Button ID="Collapse" Anchor="R,T" Offset="2,0" Style="CloseButtonSmall" ToolTip="Collapse advisor"/>
     </Grid>
+    <Container ID="ModelSlot" Offset="12,37" Size="160,45">
+      <Label Offset="5,0" String="Model" Style="WhiteSemiBold14"/>
+      <GridButton ID="ModelPicker" Offset="0,16" Size="parent,27" Style="TabButton" String="Loading…"/>
+    </Container>
+    <Container ID="EffortSlot" Offset="175,37" Size="98,45">
+      <Label Offset="5,0" String="Reasoning" Style="WhiteSemiBold14"/>
+      <GridButton ID="EffortPicker" Offset="0,16" Size="parent,27" Style="TabButton" String="Loading…"/>
+    </Container>
+    <Container ID="SpeedSlot" Offset="276,37" Size="88,45">
+      <Label Offset="5,0" String="Speed" Style="WhiteSemiBold14"/>
+      <GridButton ID="SpeedPicker" Offset="0,16" Size="parent,27" Style="TabButton" String="Loading…"/>
+    </Container>
     <GridButton ID="MovesTab" Offset="12,40" Size="170,30" Style="TabButton" String="[ICON_Strength]  Moves"/>
     <GridButton ID="ChatTab" Offset="187,40" Size="176,30" Style="TabButton" String="Advisor chat"/>
     <Box ID="MoveMark" Offset="30,71" Size="134,2" Color="231,183,96,255"/>
     <Box ID="ChatMark" Offset="208,71" Size="134,2" Color="231,183,96,255" Hidden="1"/>
-    <Label ID="Status" Offset="17,81" Style="WhiteSemiBold14" WrapWidth="245" String="Connecting to campaign…"/>
-    <GridButton ID="ClearPins" Anchor="R,T" Offset="12,77" Size="92,24" Style="TabButton" String="Clear pins" Hidden="1"/>
-    <ScrollPanel ID="Scroll" Offset="10,107" Size="356,276" Vertical="1" AutoScrollBar="1">
+    <Label ID="Status" Offset="17,125" Style="WhiteSemiBold14" WrapWidth="245" String="Connecting to campaign…"/>
+    <GridButton ID="ClearPins" Anchor="R,T" Offset="12,121" Size="92,24" Style="TabButton" String="Clear pins" Hidden="1"/>
+    <ScrollPanel ID="Scroll" Offset="10,151" Size="356,276" Vertical="1" AutoScrollBar="1">
       <ScrollBar Style="Slider_Blue" Anchor="R,T"/>
       <Stack ID="Picks" StackGrowth="Down" StackPadding="5"/>
     </ScrollPanel>
-    <ScrollPanel ID="ChatScroll" Offset="16,109" Size="344,264" Vertical="1" AutoScrollBar="1" Hidden="1">
+    <ScrollPanel ID="ChatScroll" Offset="16,153" Size="344,264" Vertical="1" AutoScrollBar="1" Hidden="1">
       <ScrollBar Style="Slider_Blue" Anchor="R,T"/>
       <Label ID="Reply" WrapWidth="322" Style="FontNormal16"/>
     </ScrollPanel>
@@ -55,12 +78,23 @@
     </Grid>
     <Container ID="Composer" Offset="13,381" Size="352,62" Hidden="1">
       <Label String="Ask about this turn" Style="WhiteSemiBold14"/>
-      <Box Offset="0,20" Size="273,31" Color="67,100,121,255">
-        <Box Offset="1,1" Size="271,29" Color="13,30,46,255"/>
+      <Box ID="InputFrame" Offset="0,20" Size="273,31" Color="67,100,121,255">
+        <Box ID="InputFill" Offset="1,1" Size="271,29" Color="13,30,46,255"/>
         <EditBox ID="Draft" Offset="6,3" Size="259,25" Style="FontNormal16" EditMode="1" FocusStop="1" MaxLength="600"/>
       </Box>
       <GridButton ID="Send" Offset="277,18" Size="73,34" Style="TabButton" String="Send"/>
     </Container>
     <Image Anchor="C,B" Size="parent,7" Texture="Controls_WoodenRim.dds"/>
+    <Button ID="SizeGrip" Anchor="R,B" Offset="2,2" Size="22,22" Texture="Controls_ChatResizeButton" ToolTip="Drag to resize">
+      <Drag ID="ResizeHandle" Size="parent,parent" Buttons="L" DragThreshold="0" SnapBackSpeed="0"/>
+    </Button>
+    <Grid ID="PickerPopup" Offset="12,80" Size="245,200" Style="WindowFillHUD" ConsumeMouse="1" Hidden="1">
+      <Label ID="PickerTitle" Offset="10,6" Style="WhiteSemiBold14"/>
+      <Button ID="ClosePicker" Anchor="R,T" Style="CloseButtonSmall" ToolTip="Close picker"/>
+      <ScrollPanel ID="SettingsScroll" Offset="6,33" Size="234,160" Vertical="1" AutoScrollBar="1">
+        <ScrollBar Style="Slider_Blue" Anchor="R,T"/>
+        <Stack ID="SettingsList" StackGrowth="Down" StackPadding="3"/>
+      </ScrollPanel>
+    </Grid>
   </Grid>
 </Context>

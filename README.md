@@ -12,6 +12,14 @@ Enable **Turn Advisor** under **Additional Content → Mods**, then start or loa
 
 A new turn and changes during a turn trigger fresh advice. The game combines event bursts and periodically checks for missed events. While the model is working, Civ remains playable. Rankings with obsolete IDs or superseded game revisions are rejected. The score is comparative, with urgency and strategic contribution weighted 30 each, and opportunity cost and cost of waiting weighted 20 each.
 
+## Model controls and window layout
+
+The **Model**, **Reasoning**, and **Speed** buttons sit directly beneath the advisor title in both Moves and chat. Click the current value to open its picker. The checked option is selected. **Default** shows the effective Codex setting for the chosen model. The advisor starts with its previous Low reasoning override. Pick **Default** in Reasoning if you prefer your Codex configuration.
+
+Choices apply to the next model request and are shared across campaigns. The companion saves them in `~/Library/Application Support/Civ6 Turn Advisor/preferences.json`, along with window placement. An explicit selection persists through restarts. When a different model lacks your selected effort or speed, its picker shows the available default and identifies the unavailable preference. Switching back restores your selection.
+
+Drag the title banner to move the open panel and the lower-right grip to resize it. When collapsed, drag the **≡ Advisor** area to move the bar and click **Open** to expand it. Position and size are saved when you release the mouse.
+
 ## One-time setup and reconnect
 
 This Mac has the Steam/Aspyr build, both expansion bundles, Python 3.15 and Codex CLI 0.172.0. The companion requires Python 3.11+ and `codex` on PATH. It uses Python’s standard library. To install or update the mod from the project directory:

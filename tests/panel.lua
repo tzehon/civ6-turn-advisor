@@ -6,17 +6,21 @@ local function control()
   function o:GetText() return self.text end
   function o:SetHide(b) self.hidden=b end
   function o:IsHidden() return self.hidden end
-  function o:RegisterCallback(_,fn) self.click=fn end
+  function o:RegisterCallback(event,fn) self[event]=fn; if event==1 then self.click=fn end end
+  function o:SetSizeVal(w,h) self.w=w; self.h=h end
+  function o:SetOffsetVal(x,y) self.x=x; self.y=y end
   function o:RegisterCommitCallback(fn) self.commit=fn end
   return setmetatable(o,{__index=function() return noop end})
 end
 Controls=setmetatable({},{__index=function(t,k) local v=control(); rawset(t,k,v);return v end})
-Mouse={eLClick=1}; ExposedMembers={}; GameConfiguration={IsAnyMultiplayer=function() return false end}
+Drag={eDown=2,eDrag=3,eDrop=4}; Mouse={eLClick=1}; ExposedMembers={}; GameConfiguration={IsAnyMultiplayer=function() return false end}
 Events=setmetatable({},{__index=function(t,k) local e={};e.Add=function(fn)e.fire=fn end;rawset(t,k,e);return e end})
 ContextPtr=control()
 function ContextPtr:SetUpdate(fn) self.tick=fn end
 local items={}
-function ContextPtr:BuildInstanceForControl(_,obj)
+local settingsItems={}
+function ContextPtr:BuildInstanceForControl(kind,obj)
+  if kind=="SettingChoice" then obj.Caption=control(); obj.Choice=control(); table.insert(settingsItems,obj);return end
   for _,k in ipairs({"Root","Select","Symbol","Title","Score","Accent","Why","Cost","Lead","Focus","Body","Unit","Location"}) do obj[k]=control() end
   table.insert(items,obj)
 end
@@ -63,5 +67,27 @@ ContextPtr.tick(1);a.Status();assert(status.revision~=r and status.request.list=
 assert(not a.Rank(t,r,18,rows,"stale"))
 assert(a.Message(t,status.revision,status.request.id,"The list you saw ranked founding first."))
 assert(Controls.Reply:GetText():match("ranked founding first"))
-Controls.Collapse.click();assert(Controls.Panel:IsHidden());Controls.Toggle.click();assert(not Controls.Panel:IsHidden())
+Controls.Collapse.click();assert(Controls.Panel:IsHidden());Controls.OpenBar.click();assert(not Controls.Panel:IsHidden())
 print("Native UI handlers passed: initial settlement, city founded, accordion, map focus, stale answers, numbered references, draft, collapse")
+
+local mx,my=300,200
+UIManager.GetMousePos=function()return mx,my end
+Controls.MoveHandle[Drag.eDown]();mx=70;my=240;Controls.MoveHandle[Drag.eDrag]();Controls.MoveHandle[Drag.eDrop]()
+a.Status();assert(status.change.field=="window" and status.change.value.x==468)
+local menu={}
+for _,k in ipairs({"model","effort","speed"}) do menu[k]={selected="",label="Default",choices={{id="",label="Default"},{id="other",label="Other"}}} end
+assert(a.Settings(t,status.change.id,menu,nil,""))
+Controls.ResizeHandle[Drag.eDown]();mx=170;my=340;Controls.ResizeHandle[Drag.eDrop]()
+a.Status();assert(status.change.value.w==476 and status.change.value.h==552)
+assert(a.Settings(t,status.change.id,menu,nil,""))
+Controls.ModelPicker.click();assert(not Controls.PickerPopup:IsHidden())
+settingsItems[#settingsItems].Choice.click()
+a.Status();assert(status.change.field=="model" and status.change.value=="other")
+assert(a.Settings(t,status.change.id,menu,nil,""));a.Status();assert(not status.change)
+print("Window move, resize, settings selection and acknowledgment passed")
+
+Controls.Collapse.click()
+Controls.BarHandle[Drag.eDown]();mx=1400;my=850;Controls.BarHandle[Drag.eDrop]()
+a.Status();assert(status.change.field=="window" and Controls.Toggle.x==1283 and Controls.Panel:IsHidden())
+Controls.OpenBar.click();assert(not Controls.Panel:IsHidden() and Controls.Panel.x<=1440-Controls.Panel.w)
+print("Inline picker and collapsed bar dragging passed")
