@@ -23,6 +23,7 @@ class Runtime:
         self.pending = {}
         self.notifications = defaultdict(asyncio.Queue)
         self.counter = 0
+        self.preferences = None
 
     def packet(self, view, choices, shown):
         tmp = self.packet_path.with_suffix('.tmp')
@@ -115,7 +116,8 @@ class Runtime:
         return data['thread']['id']
 
     async def turn(self,thread,prompt,schema=None,started=None):
-        params={'threadId':thread,'input':[{'type':'text','text':prompt}],'effort':'low'}
+        params={'threadId':thread,'input':[{'type':'text','text':prompt}]}
+        params.update(self.preferences.turn_params() if self.preferences else {'effort':'low'})
         if schema:
             params['outputSchema']=schema
         result=await self.call('turn/start',params)

@@ -8,6 +8,7 @@ import sys
 from bridge import Bridge,lua_text
 from decisions import CHAT,RANK,RUBRIC,Journal,fingerprint,validate
 from runtime import Runtime
+from preferences import Preferences
 
 DATA=Path.home()/'Library/Application Support/Civ6 Turn Advisor'
 
@@ -16,10 +17,28 @@ def visible(text):
     # Strip Civ text markup in model prose. String interpolation into Lua is separately byte-escaped.
     return str(text).replace('[','(').replace(']',')')[:1400]
 
+def lua_data(value):
+    if isinstance(value,str): return lua_text(value)
+    if type(value) is int: return str(value)
+    if isinstance(value,list): return '{'+','.join(lua_data(v) for v in value)+'}'
+    if isinstance(value,dict): return '{'+','.join('['+lua_text(k)+']='+lua_data(v) for k,v in value.items())+'}'
+    if value is None: return 'nil'
+    raise TypeError('Unsupported panel settings value')
+
+
 class Panel(Bridge):
     async def status(self):
         raw=await self._value('a.Status and a.Status()')
         return json.loads(raw) if raw else None
+
+    async def settings(self,status,preferences):
+        change=status.get('change')
+        error=''
+        if change:
+            try: preferences.update(change)
+            except ValueError as exc: error=str(exc)
+        args=[status['token'],change['id'] if change else 0,preferences.menu(),preferences.window,error]
+        return await self._value('a.Settings('+','.join(lua_data(v) for v in args)+')')=='true'
 
     async def snapshot(self,status):
         token=lua_text(status['token'])
@@ -130,6 +149,7 @@ async def loop(app,j):
             current=None
             state=None
             last_focus=None
+            settings_key=None
             while True:
                 s=await asyncio.wait_for(panel.status(),8)
                 if not s:
@@ -138,6 +158,12 @@ async def loop(app,j):
                     last_message=message
                     await asyncio.sleep(1)
                     continue
+                if s.get('settingsVersion')==1:
+                    change=s.get('change')
+                    sync_key=(s['token'],change['id'] if change else 0)
+                    if change or settings_key is None or settings_key[0]!=s['token']:
+                        if await asyncio.wait_for(panel.settings(s,app.preferences),8):
+                            settings_key=sync_key
                 if s.get('focus')!=last_focus:
                     last_focus=s.get('focus')
                     if last_focus: print('Map focus:',last_focus,flush=True)
@@ -208,6 +234,7 @@ async def main():
             journal=Journal(DATA/'campaigns.sqlite')
             try:
                 await app.start()
+                app.preferences=await Preferences.discover(app,DATA/'preferences.json')
                 runner=asyncio.create_task(loop(app,journal))
                 try:
                     while not stop_file.exists() and not runner.done():
