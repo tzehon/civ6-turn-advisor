@@ -20,6 +20,7 @@ class Runtime:
     def __init__(self, directory):
         self.directory = Path(directory)
         self.packet_path = self.directory/'packet.json'
+        self.disconnected = False
         self.pending = {}
         self.notifications = defaultdict(asyncio.Queue)
         self.counter = 0
@@ -58,7 +59,7 @@ class Runtime:
             print('Opening ChatGPT sign-in in your browser.',flush=True)
             webbrowser.open(auth['authUrl'])
             while True:
-                event = await asyncio.wait_for(self.notifications['login'].get(),300)
+                event = await asyncio.wait_for(self.next_notification('login'),300)
                 if event.get('loginId') == auth['loginId']:
                     if not event.get('success'):
                         raise RuntimeError('ChatGPT login did not complete')
@@ -71,14 +72,25 @@ class Runtime:
     def send(self,obj):
         self.process.stdin.write(json.dumps(obj).encode()+b'\n')
 
-    async def call(self,method,params):
+    async def next_notification(self, key):
+        queue = self.notifications[key]
+        if self.disconnected and queue.empty():
+            raise ConnectionError('App-server disconnected')
+        event = await queue.get()
+        if event.get('disconnected'):
+            raise ConnectionError('App-server disconnected')
+        return event
+
+    async def call(self, method, params):
+        if self.disconnected:
+            raise ConnectionError('App-server disconnected')
         self.counter += 1
         key = self.counter
-        f = asyncio.get_running_loop().create_future()
-        self.pending[key] = f
-        self.send({'id':key,'method':method,'params':params})
+        future = asyncio.get_running_loop().create_future()
+        self.pending[key] = future
         try:
-            return await asyncio.wait_for(f,65)
+            self.send({'id': key, 'method': method, 'params': params})
+            return await asyncio.wait_for(future, 65)
         finally:
             self.pending.pop(key,None)
 
@@ -100,6 +112,7 @@ class Runtime:
                     key = 'login' if msg['method']=='account/login/completed' else p.get('turnId') or p.get('turn',{}).get('id')
                     self.notifications[key].put_nowait(p)
         finally:
+            self.disconnected = True
             for f in self.pending.values():
                 if not f.done():
                     f.set_exception(ConnectionError('App-server disconnected'))
@@ -129,9 +142,7 @@ class Runtime:
         try:
             async with asyncio.timeout(180):
                 while True:
-                    e=await self.notifications[key].get()
-                    if e.get('disconnected'):
-                        raise ConnectionError('App-server disconnected during turn')
+                    e=await self.next_notification(key)
                     if 'delta' in e:
                         streamed+=e['delta']
                     if e.get('item',{}).get('type')=='agentMessage':
