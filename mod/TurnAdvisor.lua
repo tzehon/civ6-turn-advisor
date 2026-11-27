@@ -18,6 +18,7 @@ local initialSettings=true
 local moved=false
 local bounds={}
 local screenWidth,screenHeight=0,0
+local minimumWidth=300
 local settingRows={}
 local function queueChange(key,value)
   changeID=changeID+1
@@ -29,13 +30,14 @@ local function fitCard(item,w)
   item.Root:SetSizeX(w-30)
   item.Select:SetSizeX(w-30)
   item.Title:SetWrapWidth(w-152)
+  item.Select:SetSizeY(math.max(48,(item.Title:GetSizeY() or 0)+12))
   for _,label in ipairs({item.Why,item.Cost,item.Lead,item.Location}) do label:SetWrapWidth(w-57) end
   item.Body:CalculateSize()
   item.Root:CalculateSize()
 end
 local function layout(x,y,w,h)
   screenWidth,screenHeight=UIManager:GetScreenSizeVal()
-  w=clamp(w,math.min(376,screenWidth),screenWidth)
+  w=clamp(w,math.min(minimumWidth,screenWidth),screenWidth)
   h=clamp(h,math.min(318,screenHeight),screenHeight)
   local compact=Controls.Panel:IsHidden()
   x=clamp(x,0,screenWidth-(compact and 157 or w))
@@ -59,6 +61,7 @@ local function layout(x,y,w,h)
     pair[1]:SetOffsetVal(left,84); pair[1]:SetSizeX(half)
     pair[2]:SetOffsetVal(left+12,115); pair[2]:SetSizeX(half-24)
   end
+  Controls.Status:SetWrapWidth(w-122)
   Controls.Scroll:SetSizeVal(w-20,h-220)
   Controls.ChatScroll:SetSizeVal(w-32,h-232)
   Controls.Reply:SetWrapWidth(w-54)
@@ -83,7 +86,7 @@ local function defaultLayout()
   local sw=UIManager:GetScreenSizeVal()
   layout(sw-742,62,376,452)
 end
-local function drag(handle,sizing)
+local function drag(handle,mode)
   local start=nil
   local function down()
     local mx,my=UIManager:GetMousePos()
@@ -93,8 +96,17 @@ local function drag(handle,sizing)
     if not start then down() end
     local mx,my=UIManager:GetMousePos()
     local dx,dy=mx-start.mx,my-start.my
-    if sizing then layout(start.x,start.y,math.min(screenWidth-start.x,start.w+dx),math.min(screenHeight-start.y,start.h+dy))
-    else layout(start.x+dx,start.y+dy,start.w,start.h) end
+    if mode=="move" then
+      layout(start.x+dx,start.y+dy,start.w,start.h)
+    elseif mode=="left" then
+      local right=start.x+start.w
+      local width=clamp(start.w-dx,math.min(minimumWidth,right),right)
+      layout(right-width,start.y,width,start.h)
+    else
+      local width=math.min(screenWidth-start.x,start.w+dx)
+      local height=mode=="corner" and math.min(screenHeight-start.y,start.h+dy) or start.h
+      layout(start.x,start.y,width,height)
+    end
   end
   handle:RegisterCallback(Drag.eDown,down)
   handle:RegisterCallback(Drag.eDrag,update)
@@ -153,9 +165,11 @@ local function openPicker(key)
   Controls.SettingsScroll:SetScrollValue(0)
 end
 defaultLayout()
-drag(Controls.MoveHandle,false)
-drag(Controls.BarHandle,false)
-drag(Controls.ResizeHandle,true)
+drag(Controls.MoveHandle,"move")
+drag(Controls.BarHandle,"move")
+drag(Controls.ResizeHandle,"corner")
+drag(Controls.LeftResizeHandle,"left")
+drag(Controls.RightResizeHandle,"right")
 for key,button in pairs(pickers) do
   button:RegisterCallback(Mouse.eLClick,function() openPicker(key) end)
 end

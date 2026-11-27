@@ -91,6 +91,16 @@
       <GridButton ID="Send" Offset="277,18" Size="73,34" Style="TabButton" String="Send"/>
     </Container>
     <Image Anchor="C,B" Size="parent,7" Texture="Controls_WoodenRim.dds"/>
+    <Container Anchor="L,C" Size="10,parent-84">
+      <Box Anchor="C,C" Size="5,38" Color="82,69,47,255"/>
+      <Box Anchor="C,C" Size="2,34" Color="231,183,96,255"/>
+      <Drag ID="LeftResizeHandle" Size="parent,parent" Buttons="L" DragThreshold="0" SnapBackSpeed="0" ToolTip="Drag to change width"/>
+    </Container>
+    <Container Anchor="R,C" Size="10,parent-84">
+      <Box Anchor="C,C" Size="5,38" Color="82,69,47,255"/>
+      <Box Anchor="C,C" Size="2,34" Color="231,183,96,255"/>
+      <Drag ID="RightResizeHandle" Size="parent,parent" Buttons="L" DragThreshold="0" SnapBackSpeed="0" ToolTip="Drag to change width"/>
+    </Container>
     <Button ID="SizeGrip" Anchor="R,B" Offset="2,2" Size="22,22" Texture="Controls_ChatResizeButton" ToolTip="Drag to resize">
       <Drag ID="ResizeHandle" Size="parent,parent" Buttons="L" DragThreshold="0" SnapBackSpeed="0"/>
     </Button>

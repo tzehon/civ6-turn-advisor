@@ -18,7 +18,7 @@ The **Model**, **Reasoning**, and **Speed** buttons sit directly beneath the adv
 
 Choices apply to the next model request and are shared across campaigns. The companion saves them in `~/Library/Application Support/Civ6 Turn Advisor/preferences.json`, along with window placement. An explicit selection persists through restarts. When a different model lacks your selected effort or speed, its picker shows the available default and identifies the unavailable preference. Switching back restores your selection.
 
-Drag the title banner to move the open panel and the lower-right grip to resize it. When collapsed, drag the **≡ Advisor** area to move the bar and click **Open** to expand it. Position and size are saved when you release the mouse.
+Drag the title banner to move the open panel. Drag the gold grip halfway down either side to change its width, or drag the lower-right corner to change width and height together. When collapsed, drag the **≡ Advisor** area to move the bar and click **Open** to expand it. Position and size are saved when you release the mouse.
 
 ## One-time setup and reconnect
 
