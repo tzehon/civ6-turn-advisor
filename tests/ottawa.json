@@ -1,0 +1,70 @@
+{
+  "campaign": "sample-canada",
+  "turn": 1,
+  "player": 0,
+  "ruleset": "RULESET_EXPANSION_2",
+  "speed": "GAMESPEED_STANDARD",
+  "difficulty": "DIFFICULTY_PRINCE",
+  "civilization": "CIVILIZATION_CANADA",
+  "leader": "LEADER_LAURIER",
+  "cities": [
+    {
+      "name": "Ottawa",
+      "capital": true,
+      "population": 1,
+      "queue": "Idle",
+      "x": 59,
+      "y": 33
+    }
+  ],
+  "units": [
+    {
+      "name": "Warrior 1",
+      "moves": 2,
+      "x": 60,
+      "y": 34
+    }
+  ],
+  "sightings": [],
+  "coverage": [],
+  "choices": [
+    {
+      "id": "scout",
+      "category": "production",
+      "title": "Build Scout in Ottawa",
+      "fact": "Ottawa is idle; build time 8 turns.",
+      "x": 59,
+      "y": 33
+    },
+    {
+      "id": "pottery",
+      "category": "Technologies",
+      "title": "Research Pottery",
+      "fact": "No technology selected."
+    },
+    {
+      "id": "slinger",
+      "category": "production",
+      "title": "Build Slinger in Ottawa",
+      "fact": "9 turns to train.",
+      "x": 59,
+      "y": 33
+    },
+    {
+      "id": "frontier",
+      "category": "move",
+      "title": "Move Warrior 1 to (61, 34)",
+      "fact": "Reachable hill beside two unexplored hexes.",
+      "x": 61,
+      "y": 34
+    },
+    {
+      "id": "monument",
+      "category": "production",
+      "title": "Build Monument in Ottawa",
+      "fact": "15 turns to complete.",
+      "x": 59,
+      "y": 33
+    }
+  ]
+}
