@@ -63,8 +63,11 @@ class Checks(unittest.TestCase):
             state={**SAMPLE,'turn':turn}
             n=j.begin(state,'first',fingerprint(state),f'model-{turn}')
             j.commit(n,validate(ranking(SAMPLE),SAMPLE['choices']),False)
-        self.assertIsNone(j.cutoff(SAMPLE['campaign'],'first',3,''))
-        cut=j.cutoff(SAMPLE['campaign'],'reloaded',2,'')
+        self.assertIsNone(j.cutoff(SAMPLE['campaign'], 'first', 3))
+        self.assertIsNone(j.cutoff(SAMPLE['campaign'], 'reloaded', 4))
+        self.assertIsNone(j.cutoff('other-campaign', 'reloaded', 2))
+        self.assertEqual(j.cutoff(SAMPLE['campaign'], 'reloaded', 3)['n'], 4)
+        cut = j.cutoff(SAMPLE['campaign'], 'reloaded', 2)
         self.assertEqual(cut['n'],2)
         j.trim(SAMPLE['campaign'],cut['n'])
         self.assertEqual([r['turn'] for r in j.rows(SAMPLE['campaign'])],[1])

@@ -59,14 +59,26 @@ class Journal:
     def rows(self,campaign):
         return self.db.execute('SELECT * FROM events WHERE campaign=? ORDER BY n',(campaign,)).fetchall()
 
-    def cutoff(self,campaign,token,turn,digest):
-        rows=self.rows(campaign)
-        if not rows: return None
-        last=rows[-1]
-        if turn>last['turn'] or (token==last['token'] and turn==last['turn']): return None
-        # A reload has no persisted ordering for two different actions on the same turn.
-        # Retain prior turns. Drop all model context from the ambiguous turn, including chat.
-        return next((r for r in rows if r['turn']>=turn),None)
+    def latest_checkpoint(self, campaign):
+        return self.db.execute(
+            "SELECT token, turn, goal, priorities FROM events "
+            "WHERE campaign = ? ORDER BY n DESC LIMIT 1",
+            (campaign,),
+        ).fetchone()
+
+    def cutoff(self, campaign, token, turn):
+        last = self.latest_checkpoint(campaign)
+        if last is None or turn > last["turn"]:
+            return None
+        if turn == last["turn"] and token == last["token"]:
+            return None
+
+        # A fresh load cannot identify which actions on this turn preceded the save.
+        return self.db.execute(
+            "SELECT n, model_turn FROM events WHERE campaign = ? AND turn >= ? "
+            "ORDER BY n LIMIT 1",
+            (campaign, turn),
+        ).fetchone()
 
     def trim(self,campaign,n):
         with self.db:
@@ -95,8 +107,8 @@ class Journal:
 
     def begin(self,state,token,digest,model_turn):
         view={k:v for k,v in state.items() if k!='choices'}
-        prev=self.rows(state['campaign'])
-        goal,plan=(prev[-1]['goal'],prev[-1]['priorities']) if prev else ('','')
+        previous = self.latest_checkpoint(state['campaign'])
+        goal, plan = (previous['goal'], previous['priorities']) if previous else ('', '')
         with self.db:
             row=self.db.execute('INSERT INTO events (campaign,token,turn,digest,model_turn,view,goal,priorities) VALUES(?,?,?,?,?,?,?,?)',
              (state['campaign'],token,state['turn'],digest,model_turn,json.dumps(view),goal,plan))

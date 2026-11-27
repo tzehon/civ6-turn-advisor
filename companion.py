@@ -84,7 +84,7 @@ class Advisor:
             with db:
                 db.execute('INSERT OR REPLACE INTO campaigns VALUES(?,?)',(name,self.thread_id))
             self.campaign=name
-        cut=self.j.cutoff(name,status['token'],state['turn'],fingerprint(state))
+        cut = self.j.cutoff(name, status['token'], state['turn'])
         if cut:
             # Drop the corresponding durable app-server turns as well as local memory.
             try:
