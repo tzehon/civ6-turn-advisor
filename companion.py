@@ -149,7 +149,7 @@ async def loop(app,j):
             current=None
             state=None
             last_focus=None
-            settings_key=None
+            settings_token = None
             while True:
                 s=await asyncio.wait_for(panel.status(),8)
                 if not s:
@@ -160,10 +160,9 @@ async def loop(app,j):
                     continue
                 if s.get('settingsVersion')==1:
                     change=s.get('change')
-                    sync_key=(s['token'],change['id'] if change else 0)
-                    if change or settings_key is None or settings_key[0]!=s['token']:
+                    if change or settings_token != s['token']:
                         if await asyncio.wait_for(panel.settings(s,app.preferences),8):
-                            settings_key=sync_key
+                            settings_token = s['token']
                 if s.get('focus')!=last_focus:
                     last_focus=s.get('focus')
                     if last_focus: print('Map focus:',last_focus,flush=True)

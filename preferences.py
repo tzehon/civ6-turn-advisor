@@ -45,38 +45,59 @@ class Preferences:
         return None
 
     def choices(self):
-        m = self.models.get(self.values['model'], self.models[self.default_model])
+        model = self.models.get(self.values['model'], self.models[self.default_model])
+        efforts = [entry['reasoningEffort'] for entry in model['supportedReasoningEfforts']]
         return {
-            'model': {k:v['displayName'] for k,v in self.models.items()},
-            'effort': {r['reasoningEffort']:r['reasoningEffort'].title() for r in m['supportedReasoningEfforts']},
-            'speed': {'default':'Standard', **{s['id']:s['name'] for s in m['serviceTiers']}},
+            'model': {key: entry['displayName'] for key, entry in self.models.items()},
+            'effort': {effort: effort.title() for effort in efforts},
+            'speed': {'default': 'Standard', **{tier['id']: tier['name'] for tier in model['serviceTiers']}},
         }
 
-    def defaults(self):
-        options = self.choices()
+    def _defaults(self, options):
         model = self.models.get(self.values['model'], self.models[self.default_model])
-        return dict(model=self.default_model,
-                    effort=self.config_effort if self.config_effort in options['effort'] else model['defaultReasoningEffort'],
-                    speed=next((s for s in (self.config_speed,model['defaultServiceTier']) if s in options['speed']), 'default'))
+        effort = self.config_effort
+        if effort not in options['effort']:
+            effort = model['defaultReasoningEffort']
+        speed = self.config_speed
+        if speed not in options['speed']:
+            speed = model['defaultServiceTier']
+        return {
+            'model': self.default_model,
+            'effort': effort,
+            'speed': speed if speed in options['speed'] else 'default',
+        }
 
     def turn_params(self):
-        defaults = self.defaults()
         options = self.choices()
-        selected = {k:self.values[k] if self.values[k] in options[k] else defaults[k] for k in FIELDS}
-        return {'model':selected['model'], 'effort':selected['effort'], 'serviceTierForTurn':selected['speed']}
+        selected = self._defaults(options)
+        for field, value in self.values.items():
+            if value in options[field]:
+                selected[field] = value
+        return {
+            'model': selected['model'],
+            'effort': selected['effort'],
+            'serviceTierForTurn': selected['speed'],
+        }
 
     def menu(self):
         options = self.choices()
-        default = self.defaults()
+        defaults = self._defaults(options)
         fields = {}
-        for k in FIELDS:
-            choices = [{'id':AUTO,'label':'Default · '+options[k].get(default[k], default[k])}]
-            choices.extend({'id':v,'label':label} for v,label in options[k].items())
-            selected = self.values[k] if self.values[k] in options[k] else AUTO
-            if self.values[k] and not selected:
-                choices[0]['label'] += ' ('+self.values[k]+' unavailable)'
-            fields[k] = {'selected':selected,'label':next(c['label'] for c in choices if c['id']==selected),
-                         'choices':choices}
+        for field, labels in options.items():
+            saved = self.values[field]
+            selected = saved if saved in labels else AUTO
+            default = defaults[field]
+            default_label = 'Default · ' + labels.get(default, default)
+            if saved and selected == AUTO:
+                default_label += f' ({saved} unavailable)'
+
+            choices = [{'id': AUTO, 'label': default_label}]
+            choices.extend({'id': key, 'label': label} for key, label in labels.items())
+            fields[field] = {
+                'selected': selected,
+                'label': labels.get(selected, default_label),
+                'choices': choices,
+            }
         return fields
 
     def update(self, change):
