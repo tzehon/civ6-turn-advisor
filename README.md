@@ -1,0 +1,72 @@
+# Civ VI Turn Advisor for macOS
+
+A native Civ VI HUD panel ranks legal actions in your single-player game. You move, build, research and end turns through the normal game controls.
+
+## Play
+
+Start the companion in Terminal. Leave it running during play.
+
+```zsh
+cd ~/projects/civ6-turn-advisor
+./advisor
+```
+
+Enable **Turn Advisor** under **Additional Content → Mods**, then start or load a single-player campaign. Fullscreen works. The advisor sits to the left of the production menu. In **Moves**, the first card opens with its explanation, trade-off and comparison. Click another card for its reasoning. **Find unit** selects the exact unit. **Show destination** marks the target hex in gold and the starting unit in blue. The panel stays open on your expanded card. The camera places the marked tile beside it. **Clear pins** removes the markers. Duplicate names get numbered within the current roster, and each unit card describes its position relative to a city or terrain. The header close button collapses the panel. **Advisor** reopens it.
+
+**Why #1 over #2?** asks about the list on screen. In **Advisor chat**, type a question and press Return or **Send**. Try “What can Ottawa build right now?” or “I want a science victory.” A list reference follows the displayed list into chat. New rankings preserve your draft. Type `/ping` to test both directions with the authoritative game turn.
+
+A new turn and changes during a turn trigger fresh advice. The game combines event bursts and periodically checks for missed events. While the model is working, Civ remains playable. Rankings with obsolete IDs or superseded game revisions are rejected. The score is comparative, with urgency and strategic contribution weighted 30 each, and opportunity cost and cost of waiting weighted 20 each.
+
+## One-time setup and reconnect
+
+This Mac has the Steam/Aspyr build, both expansion bundles, Python 3.15 and Codex CLI 0.172.0. The companion requires Python 3.11+ and `codex` on PATH. It uses Python’s standard library. To install or update the mod from the project directory:
+
+```zsh
+python3 -B setup.py install
+```
+
+The mod destination is `~/Library/Application Support/Sid Meier's Civilization VI/Sid Meier's Civilization VI/Mods/TurnAdvisor`. The installer bundles the Lua state reader into the panel entry point so cached mod manifests can load it.
+
+**FireTuner disables achievements in Civilization VI.** It is enabled on this Mac for this advisor. The game’s own English setting is labeled “Tuner (disables achievements).” Its file is `~/Library/Application Support/Sid Meier's Civilization VI/Firaxis Games/Sid Meier's Civilization VI/AppOptions.txt`. Use a separate campaign when achievement eligibility matters. Existing-save eligibility after using the tuner has not been verified.
+
+App-server starts over stdio. It uses the personal ChatGPT session reported by `account/read`. If sign-in is needed it opens the browser URL from `account/login/start` with type `chatgpt`, waits for completion and checks the account again. Model requests use the ChatGPT plan and its usage limits. No API key setup is required.
+
+The companion reconnects to FireTuner when a campaign loads. Close other tuner clients while using it. If the panel says the companion disconnected, restart `./advisor`. If the panel is missing, confirm the mod is enabled and reload the save. After a mod update, a full Civ restart also refreshes the mod manifest. The terminal reports bridge errors, model errors, completed game-tool calls and accepted panel deliveries. Stop the foreground companion with Control-C, or run `./advisor stop` from a second Terminal.
+
+## Decision coverage
+
+- **Opening and movement.** A Settler may found its current tile when the engine allows it. The advisor can compare that with moving to specific visible, reachable tiles. Site facts include water, terrain, visible resources, yields and adjoining unexplored hexes. Destination checks use remaining movement and the engine’s reachability and operation tests. Movement candidates currently cover vacant visible tiles in your territory or neutral territory. Military attack planning and foreign-territory pathing are outside current coverage.
+- **Production and districts.** The reader examines each owned city and its current queue. It checks ordinary units, buildings, projects, and placement targets for districts and wonders. The current queue can appear as a “Continue” choice. Purchases, corps/army variants and repair-specific menu entries have limited coverage.
+- **Research, civics and builders.** The live player’s technology and civic availability, boosts, current selections, unit charges and legal improvement targets constrain suggestions.
+- **Diplomacy and expansions.** The reader uses met rivals, visible units, current war status, diplomatic-action availability, city loyalty and diplomatic favor where available. It supplies civilization abilities, ruleset, speed and difficulty. Specialist expansion screens, World Congress voting and negotiated deals have limited coverage.
+- **End Turn.** Offered when the engine reports no turn blocker, ready unit or pending city strike. It is a recommendation only.
+
+Campaign state lives in `~/Library/Application Support/Civ6 Turn Advisor/campaigns.sqlite`. The journal includes observations, the active thread ID, displayed lists and strategy. A campaign key combines game and map seeds, local player, civilization and ruleset. Recreating a game with all of those values identical can collide. Sightings are turn-stamped and filtered by plot and unit visibility. The model receives a separate last-known list. Loading an earlier turn removes later local checkpoints and rewinds the model history. A fresh load of the same turn conservatively drops ambiguous same-turn chat and observations. If in-place rewind is unavailable, the companion rebuilds the active conversation from retained safe checkpoints.
+
+## Live verification on this Mac
+
+The fullscreen deterministic reply and the signed-in ChatGPT reply both reached the native panel on turn 1. In Ottawa, the captured legal set matched the production menu: Monument, Builder, Scout, Warrior and Slinger. Settler was unavailable at population one. Five ranked suggestions appeared, and the panel accepted a new list after the Warrior moved within turn 1. The chat comparison queried the exact displayed list.
+
+Reloading the turn-one autosave restored the two unmoved starting units and removed Ottawa from the advisor’s view. The same campaign thread resumed. The panel ranked founding on the current fresh-water coastal tile first and also offered a specific Warrior move, research and an alternative Settler move. An independent two-turn app-server test verified that reverting in place retained exactly the earlier turn. Specialist expansion actions and a campaign with duplicate Warriors have not been play-tested. The duplicate-unit selection case is covered by the Lua UI harness.
+
+## Verification and diagnostics
+
+```zsh
+python3 -B -m unittest discover -s tests -v
+```
+
+With Lua 5.3 available, also run `lua tests/panel.lua`. The suite exercises the sample Ottawa snapshot, recommendation counts, duplicate and unavailable IDs, scores, exact-list chat, stale answers, map focus, collapsing cards, draft preservation, rollback and the three read-only MCP tools.
+
+`python3 -B model_probe.py --sample` separately tests a signed-in model round trip over MCP with synthetic turn 37. For a live transport-only diagnostic, stop the regular companion, run `python3 -B probe.py`, and send a message in **Advisor chat**. `python3 -B model_probe.py` tests the same UI path with the model. Restart `./advisor` for normal rankings.
+
+The companion implements the local Nexus frame protocol independently. The reference repository at commit `75d7ec33b301072a56530ab163417ce701b9f698` had no repository license file or package license declaration. No source from it was incorporated. The model’s stdio MCP server only serves the immutable decision packet for its turn. It exposes `campaign_view`, `legal_choices`, and `shown_list`. The private UI transport accepts data for presentation, with byte-escaped strings and validated IDs. [FireTuner reference](https://github.com/JonesDevlin/Civ6MCP) · [App-server protocol](https://developers.openai.com/codex/app-server)
+
+## Uninstall
+
+Stop the companion and quit Civ VI. From the project folder, run:
+
+```zsh
+python3 -B setup.py uninstall
+```
+
+To restore the original Civ VI option, change `EnableTuner 1` back to `EnableTuner 0` in the AppOptions file above while the game is closed, then relaunch. Uninstalling the mod preserves your saves, project and local campaign history.
