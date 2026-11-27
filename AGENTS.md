@@ -1,5 +1,7 @@
 # Working on Civ VI Turn Advisor
 
+Read [How Civ VI Turn Advisor works](docs/architecture.md) for the request lifecycle, storage model and component boundaries.
+
 ## Project map
 
 - `mod/AdvisorState.lua` reads player-visible state and enumerates legal candidates. `mod/TurnAdvisor.lua` and its XML render cards, manage the chat draft and submit the order selected by the player.

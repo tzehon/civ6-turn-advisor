@@ -2,6 +2,8 @@
 
 A native Civ VI HUD panel ranks legal actions in your single-player game. Click the action on any ranked card to issue that order inside Civ VI. The model supplies rankings and explanations. Only your click submits an order.
 
+For a walkthrough of a recommendation, the process diagram, and a guide to the source files, see [How Civ VI Turn Advisor works](https://github.com/tzehon/civ6-turn-advisor/blob/main/docs/architecture.md).
+
 ## Play
 
 Launch Civilization VI from Steam as usual. With automatic launch enabled, a small macOS login helper starts the companion when Civ opens and stops it when you quit the game. It also recognizes a Civ session that is already running. You can leave Terminal closed.
