@@ -4,12 +4,7 @@ A native Civ VI HUD panel ranks legal actions in your single-player game. You mo
 
 ## Play
 
-Start the companion in Terminal. Leave it running during play.
-
-```zsh
-cd ~/projects/civ6-turn-advisor
-./advisor
-```
+Launch Civilization VI from Steam as usual. With automatic launch enabled, a small macOS login helper starts the companion when Civ opens and stops it when you quit the game. It also recognizes a Civ session that is already running. You can leave Terminal closed.
 
 Enable **Turn Advisor** under **Additional Content → Mods**, then start or load a single-player campaign. Fullscreen works. The advisor sits to the left of the production menu. In **Moves**, the first card opens with its explanation, trade-off and comparison. Click another card for its reasoning. **Find unit** selects the exact unit. **Show destination** marks the target hex in gold and the starting unit in blue. The panel stays open on your expanded card. The camera places the marked tile beside it. **Clear pins** removes the markers. Duplicate names get numbered within the current roster, and each unit card describes its position relative to a city or terrain. The header close button collapses the panel. **Advisor** reopens it.
 
@@ -23,7 +18,10 @@ This Mac has the Steam/Aspyr build, both expansion bundles, Python 3.15 and Code
 
 ```zsh
 python3 -B setup.py install
+python3 -B autostart.py install
 ```
+
+Automatic launch is a one-time, per-user setup and persists across Mac restarts. The installer uses Apple’s Swift compiler from the Command Line Tools. To disable automatic launch, run `python3 -B autostart.py remove` in the project directory. For a manual session, run `./advisor`.
 
 The mod destination is `~/Library/Application Support/Sid Meier's Civilization VI/Sid Meier's Civilization VI/Mods/TurnAdvisor`. The installer bundles the Lua state reader into the panel entry point so cached mod manifests can load it.
 
@@ -31,7 +29,7 @@ The mod destination is `~/Library/Application Support/Sid Meier's Civilization V
 
 App-server starts over stdio. It uses the personal ChatGPT session reported by `account/read`. If sign-in is needed it opens the browser URL from `account/login/start` with type `chatgpt`, waits for completion and checks the account again. Model requests use the ChatGPT plan and its usage limits. No API key setup is required.
 
-The companion reconnects to FireTuner when a campaign loads. Close other tuner clients while using it. If the panel says the companion disconnected, restart `./advisor`. If the panel is missing, confirm the mod is enabled and reload the save. After a mod update, a full Civ restart also refreshes the mod manifest. The terminal reports bridge errors, model errors, completed game-tool calls and accepted panel deliveries. Stop the foreground companion with Control-C, or run `./advisor stop` from a second Terminal.
+The companion reconnects to FireTuner when a campaign loads. Close other tuner clients while using it. With automatic launch enabled, the helper retries if the companion exits while Civ is running. If the panel is missing, confirm the mod is enabled and reload the save. After a mod update, a full Civ restart also refreshes the mod manifest. Automatic launch writes diagnostics to `~/Library/Application Support/Civ6 Turn Advisor/watcher.log`. A manual foreground run also reports completed tool calls and panel deliveries. For transport diagnostics, temporarily disable automatic launch before stopping a foreground companion with Control-C or running `./advisor stop`.
 
 ## Decision coverage
 
@@ -66,6 +64,7 @@ The companion implements the local Nexus frame protocol independently. The refer
 Stop the companion and quit Civ VI. From the project folder, run:
 
 ```zsh
+python3 -B autostart.py remove
 python3 -B setup.py uninstall
 ```
 
