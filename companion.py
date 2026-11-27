@@ -51,19 +51,22 @@ class Panel(Bridge):
         if len(data)!=size: raise ValueError('Incomplete game snapshot')
         return json.loads(data)
 
-    async def deliver(self,status,n,result,chat):
-        head=f"{lua_text(status['token'])},{status['revision']}"
+    async def deliver(self, status, n, result, chat):
+        args = [status['token'], status['revision']]
         if chat:
-            expr=f"a.Message({head},{status['request']['id']},{lua_text(visible(result['answer']))})"
+            method = 'Message'
+            args.extend([status['request']['id'], visible(result['answer'])])
         else:
-            rows=[]
-            for r in result['rows']:
-                fields=[key+'='+lua_text(visible(r[key])) for key in ('id','reason','tradeoff')]
-                fields.append('score='+str(r['score']))
-                rows.append('{'+','.join(fields)+'}')
-            edge=' '.join(visible(result[k]) for k in ('edge','tipping') if result[k])
-            expr=f"a.Rank({head},{n},{{"+','.join(rows)+'},'+lua_text(edge)+')'
-        return await self._value(expr)=='true'
+            method = 'Rank'
+            rows = []
+            for row in result['rows']:
+                fields = {key: visible(row[key]) for key in ('id', 'reason', 'tradeoff')}
+                rows.append({**fields, 'score': row['score']})
+            comparison = ' '.join(visible(result[key]) for key in ('edge', 'tipping') if result[key])
+            args.extend([n, rows, comparison])
+
+        arguments = ','.join(lua_data(value) for value in args)
+        return await self._value(f'a.{method}({arguments})') == 'true'
 
     async def notice(self,status,msg):
         await self._value(f"a.Notice({lua_text(status['token'])},{status['revision']},{lua_text(msg)})")
